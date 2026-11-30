@@ -1,11 +1,10 @@
 # Segmentation de nuages de points 3D en intérieur : évaluation comparative
 
-Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (PointNet++, DGCNN, KPConv, MinkUNet, Point Transformer V3…) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
+Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (PointNet++, SpUNet/MinkUNet, Point Transformer V2 et V3) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
 
 ## Structure
 
 ```
-configs/         configurations d'expériences
 data/            données (non versionnées, voir data/README.md)
 docs/            bibliographie, fiches de lecture
 scripts/         scripts exécutables (démos, entraînement, évaluation)
@@ -18,6 +17,8 @@ src/segbench/    code du projet
   stats.py         statistiques de complexité des scènes
   robustness.py    banc d'évaluation de robustesse (mêmes perturbations pour tous les modèles)
   complexity.py    lien entre mIoU par pièce et complexité (Spearman, terciles)
+  pointcept_cfg.py, pointcept_bridge.py  configurations et prédiction des modèles Pointcept
+  predictors.py    choix du modèle évalué (PointNet++ ou Pointcept)
   scan_io.py, scan_stats.py  lecture et analyse de nos scans LiDAR
 tests/           tests unitaires (pytest)
 ```
@@ -75,6 +76,10 @@ python scripts/eval_complexity.py --data data/processed/s3dis --checkpoint outpu
 
 Avec `--corruption gaussian_noise --severity 3`, la même analyse porte sur les pièces perturbées (les scènes complexes souffrent-elles plus du bruit ?).
 
+### Modèles Pointcept (SpUNet, PTv2, PTv3)
+
+Ils demandent un serveur Linux avec GPU NVIDIA : installation, données, entraînement et évaluation pas à pas dans [docs/guide-serveur-gpu.md](docs/guide-serveur-gpu.md). Les scripts d'évaluation ci-dessus les acceptent avec `--config <configuration Pointcept>` et `--checkpoint <model_best.pth>`.
+
 ### Nos scans LiDAR
 
 Formats lus : .ply, .pcd, .xyz, .pts, et avec `pip install -e ".[lidar]"` les exports .las, .laz et .e57.
@@ -123,7 +128,8 @@ Pour que les modèles se transfèrent à des scanners différents, dont notre Li
 - [ ] Téléchargement et préparation effective de S3DIS
 - [x] Implémentation de PointNet++ (modèle, blocs, entraînement, évaluation)
 - [ ] Entraînement de PointNet++ sur S3DIS (GPU)
-- [ ] Méthodes via Pointcept (DGCNN, KPConv, MinkUNet, PTv3)
+- [x] Intégration de Pointcept (configurations SpUNet, PTv2, PTv3, évaluation dans le banc)
+- [ ] Entraînement des modèles Pointcept (GPU)
 - [x] Banc d'évaluation de robustesse (évaluation, CSV, courbes)
 - [x] Outil d'analyse de la complexité des scènes
 - [ ] Étude de robustesse sur les modèles entraînés (densité, bruit, occlusion, complexité)

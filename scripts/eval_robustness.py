@@ -22,14 +22,14 @@ import torch
 
 from segbench.corruptions import SEVERITIES
 from segbench.datasets.s3dis import CLASSES, load_scene
-from segbench.models.pointnet2 import pointnet2_predictor
+from segbench.predictors import add_model_args, build_predictor
 from segbench.robustness import conditions, evaluate_condition, relative_robustness
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--checkpoint", type=Path, required=True)
+    add_model_args(parser)
     parser.add_argument("--name", required=True, help="nom du modèle dans le CSV (ex. pointnet2)")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--test-area", default="Area_5")
@@ -37,10 +37,6 @@ def main():
     parser.add_argument("--severities", nargs="+", type=int, default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=[0])
     parser.add_argument("--max-test-rooms", type=int, default=None)
-    parser.add_argument("--num-point", type=int, default=4096)
-    parser.add_argument("--block-size", type=float, default=1.0)
-    parser.add_argument("--stride", type=float, default=0.5)
-    parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
@@ -49,8 +45,7 @@ def main():
     if not room_dirs:
         parser.error(f"aucune pièce dans {args.data / args.test_area}")
     scenes = [load_scene(d) for d in room_dirs]
-    predict = pointnet2_predictor(args.checkpoint, len(CLASSES), args.device, num_point=args.num_point,
-                                  block_size=args.block_size, stride=args.stride, batch_size=args.batch_size)
+    predict = build_predictor(args, len(CLASSES), args.device)
 
     todo = conditions(args.corruptions, args.severities)
     print(f"{len(scenes)} pièces, {len(todo)} conditions x {len(args.seeds)} graine(s)")

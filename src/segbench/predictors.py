@@ -1,0 +1,32 @@
+"""Choix du modèle à évaluer : notre PointNet++ ou un modèle Pointcept.
+
+Les scripts d'évaluation (robustesse, complexité) appellent ``build_predictor`` :
+avec ``config``, c'est un modèle Pointcept (configuration + model_best.pth),
+sinon un checkpoint de train_pointnet2.py.
+"""
+
+
+def add_model_args(parser):
+    """Options communes des scripts d'évaluation pour désigner le modèle."""
+    parser.add_argument("--checkpoint", required=True,
+                        help="best.pth (PointNet++) ou exp/.../model/model_best.pth (Pointcept)")
+    parser.add_argument("--config", default=None,
+                        help="configuration Pointcept du modèle (absent : PointNet++)")
+    parser.add_argument("--tta", action="store_true",
+                        help="Pointcept : augmentations de test officielles (10 fois plus lent)")
+    parser.add_argument("--num-point", type=int, default=4096, help="PointNet++ : points par bloc")
+    parser.add_argument("--block-size", type=float, default=1.0, help="PointNet++ : côté des blocs (m)")
+    parser.add_argument("--stride", type=float, default=0.5, help="PointNet++ : pas de la grille glissante (m)")
+    parser.add_argument("--batch-size", type=int, default=16, help="PointNet++ : blocs par lot")
+
+
+def build_predictor(args, num_classes, device):
+    if args.config:
+        from segbench.pointcept_bridge import pointcept_predictor
+
+        return pointcept_predictor(args.config, args.checkpoint, device, tta=args.tta)
+
+    from segbench.models.pointnet2 import pointnet2_predictor
+
+    return pointnet2_predictor(args.checkpoint, num_classes, device, num_point=args.num_point,
+                               block_size=args.block_size, stride=args.stride, batch_size=args.batch_size)

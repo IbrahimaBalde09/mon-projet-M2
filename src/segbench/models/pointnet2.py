@@ -182,3 +182,18 @@ def load_pointnet2(checkpoint, num_classes, device="cpu"):
     model = PointNet2SemSeg(num_classes, in_channels=6 if use_color else 3).to(device)
     model.load_state_dict(state["model"])
     return model.eval(), use_color
+
+
+def pointnet2_predictor(checkpoint, num_classes, device="cpu", **predict_kwargs):
+    """Fonction ``predict(scene) -> classes par point`` pour le banc d'évaluation.
+
+    ``predict_kwargs`` : options de predict_room (num_point, block_size, stride, batch_size).
+    """
+    from segbench.datasets.blocks import predict_room
+
+    model, use_color = load_pointnet2(checkpoint, num_classes, device)
+
+    def predict(scene):
+        return predict_room(model, scene, num_classes, device=device, use_color=use_color, **predict_kwargs)
+
+    return predict

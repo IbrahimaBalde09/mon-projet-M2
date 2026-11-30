@@ -17,6 +17,8 @@ src/segbench/    code du projet
   models/pointnet2.py  PointNet++ (SSG) en PyTorch pur
   stats.py         statistiques de complexité des scènes
   robustness.py    banc d'évaluation de robustesse (mêmes perturbations pour tous les modèles)
+  complexity.py    lien entre mIoU par pièce et complexité (Spearman, terciles)
+  scan_io.py, scan_stats.py  lecture et analyse de nos scans LiDAR
 tests/           tests unitaires (pytest)
 ```
 
@@ -65,6 +67,14 @@ python scripts/eval_robustness.py --data data/processed/s3dis --checkpoint outpu
 python scripts/plot_robustness.py outputs/robustesse/*.csv --out outputs/robustesse/courbes.png
 ```
 
+Complexité des scènes : mIoU de chaque pièce de l'Area 5 face à sa complexité (nombre d'objets, objets par m², entropie des classes, surface…), corrélations de Spearman avec p-valeur par permutation, terciles et types de pièces :
+
+```bash
+python scripts/eval_complexity.py --data data/processed/s3dis --checkpoint outputs/pointnet2/best.pth --name pointnet2 --out outputs/complexite/pointnet2.csv --plot outputs/complexite/pointnet2.png
+```
+
+Avec `--corruption gaussian_noise --severity 3`, la même analyse porte sur les pièces perturbées (les scènes complexes souffrent-elles plus du bruit ?).
+
 ### Nos scans LiDAR
 
 Formats lus : .ply, .pcd, .xyz, .pts, et avec `pip install -e ".[lidar]"` les exports .las, .laz et .e57.
@@ -94,11 +104,16 @@ python scripts/s3dis_stats.py --data data/processed/fake_s3dis --out outputs/fak
 python scripts/train_pointnet2.py --data data/processed/fake_s3dis --out outputs/fake/pointnet2 --epochs 3 --samples-per-epoch 128 --batch-size 8 --eval-every 3 --max-test-rooms 1 --stride 1.0
 python scripts/eval_robustness.py --data data/processed/fake_s3dis --checkpoint outputs/fake/pointnet2/best.pth --name essai --out outputs/fake/robustesse.csv --corruptions gaussian_noise drop_color --severities 1 5 --max-test-rooms 1 --stride 1.0
 python scripts/plot_robustness.py outputs/fake/robustesse.csv --out outputs/fake/courbes.png
+python scripts/eval_complexity.py --data data/processed/fake_s3dis --checkpoint outputs/fake/pointnet2/best.pth --name essai --out outputs/fake/complexite.csv --plot outputs/fake/complexite.png --stride 1.0
 ```
 
 Sur un PC sans GPU, l'entraînement ci-dessus prend une dizaine de minutes (mIoU d'environ 47 % sur ce faux jeu).
 
 Protocole : chaque pièce est perturbée avant le découpage en blocs, avec une graine fixée par (graine, pièce) pour que tous les modèles voient les mêmes nuages ; les métriques portent sur les points de la scène perturbée (les points aberrants ajoutés sont ignorés).
+
+## Choix des données
+
+Pour que les modèles se transfèrent à des scanners différents, dont notre LiDAR : S3DIS (Matterport, référence de comparaison), ScanNet v2 (RGB-D portable, le plus grand jeu d'intérieur) et ScanNet++ (scanner laser Faro, le plus proche d'un LiDAR fixe). Entraînement sans couleur (`--no-color`) pour les LiDAR qui ne captent pas la couleur, et entraînement multi-jeux (Point Prompt Training de Pointcept) pour la généralisation entre capteurs.
 
 ## Avancement
 
@@ -110,5 +125,6 @@ Protocole : chaque pièce est perturbée avant le découpage en blocs, avec une 
 - [ ] Entraînement de PointNet++ sur S3DIS (GPU)
 - [ ] Méthodes via Pointcept (DGCNN, KPConv, MinkUNet, PTv3)
 - [x] Banc d'évaluation de robustesse (évaluation, CSV, courbes)
+- [x] Outil d'analyse de la complexité des scènes
 - [ ] Étude de robustesse sur les modèles entraînés (densité, bruit, occlusion, complexité)
 - [ ] Analyse et rédaction

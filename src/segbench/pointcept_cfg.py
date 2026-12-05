@@ -8,7 +8,8 @@ change que ce qui doit être commun à toutes les méthodes du banc :
       comme notre PointNet++. Pas de normales : un LiDAR ne les fournit pas et
       nos scènes perturbées non plus ;
     - sans couleur : suppression des augmentations de couleur ;
-    - le dossier des données, la taille de lot, le nombre d'époques ;
+    - le dossier des données, la taille de lot, le nombre d'époques et de
+      processus de chargement ;
     - PTv3 sans FlashAttention si la bibliothèque n'est pas installable.
 
 Ce module ne dépend pas de Pointcept : il lit les fichiers de configuration
@@ -58,7 +59,8 @@ def _walk(node, use_color):
     return node
 
 
-def adapt(cfg, use_color=True, data_root="data/s3dis", batch_size=None, epoch=None, flash=True):
+def adapt(cfg, use_color=True, data_root="data/s3dis", batch_size=None, epoch=None, flash=True,
+          num_worker=None):
     """Renvoie (model, data, réglages) adaptés au banc à partir d'une config officielle."""
     model = _walk(copy.deepcopy(cfg["model"]), use_color)
     data = _walk(copy.deepcopy(cfg["data"]), use_color)
@@ -75,9 +77,13 @@ def adapt(cfg, use_color=True, data_root="data/s3dis", batch_size=None, epoch=No
     settings = {"enable_wandb": False}   # pas de compte Weights & Biases nécessaire
     if batch_size is not None:
         settings["batch_size"] = batch_size
+    if num_worker is not None:
+        settings["num_worker"] = num_worker
     if epoch is not None:
         settings["epoch"] = epoch
-        settings["eval_epoch"] = min(epoch, cfg.get("eval_epoch", 100))
+        # même nombre d'époques entre deux évaluations que l'officiel (3000 / 100 = 30 sur S3DIS)
+        official_epoch, official_eval = cfg.get("epoch", 3000), cfg.get("eval_epoch", 100)
+        settings["eval_epoch"] = max(1, min(epoch, round(epoch * official_eval / official_epoch)))
     return model, data, settings
 
 

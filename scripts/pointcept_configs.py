@@ -26,11 +26,14 @@ def main():
     parser.add_argument("--batch-size", type=int, default=None,
                         help="taille de lot totale (officiel : 12 sur 4 GPU ; réduire sur un seul GPU)")
     parser.add_argument("--epoch", type=int, default=None, help="officiel : 3000 (S3DIS est parcouru en boucle)")
+    parser.add_argument("--num-worker", type=int, default=None,
+                        help="processus de chargement des données (officiel : 24 ; 4 sur Kaggle)")
     parser.add_argument("--no-flash", action="store_true", help="PTv3 sans FlashAttention")
     args = parser.parse_args()
 
     for path in write_configs(args.pointcept, models=args.models, data_root=args.data_root,
-                              batch_size=args.batch_size, epoch=args.epoch, flash=not args.no_flash):
+                              batch_size=args.batch_size, epoch=args.epoch, flash=not args.no_flash,
+                              num_worker=args.num_worker):
         print(f"-> {path}")
 
 

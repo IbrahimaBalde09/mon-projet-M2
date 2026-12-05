@@ -26,7 +26,7 @@ import torch
 from segbench.complexity import FACTORS, add_derived, by_bins, correlations, room_metrics
 from segbench.corruptions import IGNORE_INDEX, SEVERITIES, corrupt
 from segbench.datasets.s3dis import CLASSES, TEST_AREA, load_scene, room_type
-from segbench.models.pointnet2 import pointnet2_predictor
+from segbench.predictors import add_model_args, build_predictor
 from segbench.stats import room_stats
 
 LABELS = {
@@ -70,7 +70,7 @@ def plot(rows, corr, path, title):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--checkpoint", type=Path, required=True)
+    add_model_args(parser)
     parser.add_argument("--name", required=True, help="nom du modèle dans le CSV")
     parser.add_argument("--out", type=Path, required=True, help="CSV, une ligne par pièce")
     parser.add_argument("--plot", type=Path, help="nuages de points facteur / mIoU (PNG)")
@@ -79,10 +79,6 @@ def main():
     parser.add_argument("--severity", type=int, default=3)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-test-rooms", type=int, default=None)
-    parser.add_argument("--num-point", type=int, default=4096)
-    parser.add_argument("--block-size", type=float, default=1.0)
-    parser.add_argument("--stride", type=float, default=0.5)
-    parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
@@ -90,8 +86,7 @@ def main():
     room_dirs = room_dirs[: args.max_test_rooms]
     if len(room_dirs) < 3:
         parser.error(f"il faut au moins 3 pièces dans {args.data / args.test_area}")
-    predict = pointnet2_predictor(args.checkpoint, len(CLASSES), args.device, num_point=args.num_point,
-                                  block_size=args.block_size, stride=args.stride, batch_size=args.batch_size)
+    predict = build_predictor(args, len(CLASSES), args.device)
 
     condition = f"{args.corruption} niveau {args.severity}" if args.corruption else "propre"
     print(f"{len(room_dirs)} pièces, condition : {condition}")

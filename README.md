@@ -6,7 +6,8 @@ Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation 
 
 ```
 data/            données (non versionnées, voir data/README.md)
-docs/            bibliographie, fiches de lecture
+docs/            bibliographie, fiches de lecture, guides (Kaggle, serveur GPU)
+notebooks/       notebook Kaggle (préparation, entraînement, évaluation)
 scripts/         scripts exécutables (démos, entraînement, évaluation)
 src/segbench/    code du projet
   metrics.py       OA, mAcc, IoU, mIoU (matrice de confusion)
@@ -75,6 +76,10 @@ python scripts/eval_complexity.py --data data/processed/s3dis --checkpoint outpu
 ```
 
 Avec `--corruption gaussian_noise --severity 3`, la même analyse porte sur les pièces perturbées (les scènes complexes souffrent-elles plus du bruit ?).
+
+### Sur Kaggle (GPU gratuit)
+
+En attendant un serveur GPU : le notebook [notebooks/kaggle_segbench.ipynb](notebooks/kaggle_segbench.ipynb) prépare S3DIS, entraîne un modèle (avec reprise d'une session à l'autre) et l'évalue, une étape par session. Mode d'emploi : [docs/guide-kaggle.md](docs/guide-kaggle.md). L'entraînement de PointNet++ accepte `--max-hours` (arrêt propre) et `--resume` (reprise depuis `last.pth`).
 
 ### Modèles Pointcept (SpUNet, PTv2, PTv3)
 

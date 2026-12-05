@@ -11,6 +11,10 @@ Exemples :
 Protocole : entraînement sur toutes les zones sauf --test-area (Area_5 par
 défaut), évaluation sur --test-area toutes les --eval-every époques.
 Sorties dans --out : config.json, log.csv, best.pth (meilleur mIoU), last.pth.
+
+Sessions limitées (Kaggle, Colab, cluster) : --max-hours arrête proprement
+après l'époque en cours quand la durée est atteinte, et --resume repart de
+last.pth (poids, optimiseur, planning du taux d'apprentissage, meilleur mIoU).
 """
 
 import argparse
@@ -85,6 +89,9 @@ def main():
     parser.add_argument("--no-class-weights", action="store_true")
     parser.add_argument("--no-color", action="store_true",
                         help="ignorer la couleur (pour appliquer le modèle à un LiDAR sans RGB)")
+    parser.add_argument("--resume", action="store_true", help="reprendre depuis --out/last.pth")
+    parser.add_argument("--max-hours", type=float, default=None,
+                        help="s'arrêter proprement après l'époque qui dépasse cette durée")
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -115,11 +122,25 @@ def main():
     weights = None if args.no_class_weights else class_weights(train_rooms, len(CLASSES)).to(args.device)
 
     log_path = args.out / "log.csv"
-    with open(log_path, "w", newline="") as f:
-        csv.writer(f).writerow(["epoch", "train_loss", "train_acc", "oa", "macc", "miou", "seconds"])
+    best_miou, first_epoch = -1.0, 1
+    if args.resume and (args.out / "last.pth").exists():
+        state = torch.load(args.out / "last.pth", map_location=args.device, weights_only=True)
+        if state.get("use_color", True) != (not args.no_color):
+            parser.error("last.pth n'a pas été entraîné avec la même option --no-color")
+        model.load_state_dict(state["model"])
+        if "optimizer" in state:
+            optimizer.load_state_dict(state["optimizer"])
+            scheduler.load_state_dict(state["scheduler"])
+        best_miou, first_epoch = state.get("best_miou", -1.0), state["epoch"] + 1
+        print(f"reprise après l'époque {state['epoch']} (meilleur mIoU {100 * max(best_miou, 0):.2f} %)")
+    elif args.resume:
+        print("pas de last.pth : nouvel entraînement")
+    if first_epoch == 1:
+        with open(log_path, "w", newline="") as f:
+            csv.writer(f).writerow(["epoch", "train_loss", "train_acc", "oa", "macc", "miou", "seconds"])
 
-    best_miou = -1.0
-    for epoch in range(1, args.epochs + 1):
+    started = time.time()
+    for epoch in range(first_epoch, args.epochs + 1):
         start = time.time()
         loss, acc = train_one_epoch(model, loader, optimizer, weights, args.device)
         scheduler.step()
@@ -136,10 +157,14 @@ def main():
                 torch.save({"model": model.state_dict(), "epoch": epoch, "miou": best_miou,
                             "use_color": not args.no_color}, args.out / "best.pth")
 
-        torch.save({"model": model.state_dict(), "epoch": epoch, "use_color": not args.no_color},
-                   args.out / "last.pth")
+        torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(), "epoch": epoch, "best_miou": best_miou,
+                    "use_color": not args.no_color}, args.out / "last.pth")
         with open(log_path, "a", newline="") as f:
             csv.writer(f).writerow(row + [f"{time.time() - start:.0f}"])
+        if args.max_hours is not None and time.time() - started > 3600 * args.max_hours and epoch < args.epochs:
+            print(f"\nDurée maximale atteinte après l'époque {epoch} : relancer avec --resume pour continuer.")
+            break
 
     print(f"\nMeilleur mIoU sur {args.test_area} : {100 * best_miou:.2f} %")
 

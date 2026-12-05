@@ -66,11 +66,12 @@ def test_sans_couleur(tmp_path):
 
 
 def test_sans_flash_lot_et_epoques(tmp_path):
-    model, _, settings = adapt(official(tmp_path), flash=False, batch_size=4, epoch=300)
+    model, _, settings = adapt(official(tmp_path), flash=False, batch_size=4, epoch=300, num_worker=4)
     b = model["backbone"]
     assert (b["enable_flash"], b["upcast_attention"], b["upcast_softmax"]) == (False, True, True)
     assert b["enc_patch_size"] == (128, 128) and b["dec_patch_size"] == (128,)
-    assert settings == {"enable_wandb": False, "batch_size": 4, "epoch": 300, "eval_epoch": 100}
+    assert settings == {"enable_wandb": False, "batch_size": 4, "num_worker": 4,
+                        "epoch": 300, "eval_epoch": 10}
 
 
 def test_fichiers_generes_relisibles(tmp_path):
@@ -81,6 +82,6 @@ def test_fichiers_generes_relisibles(tmp_path):
     assert config_name("ptv3", False) == "semseg-ptv3-sans-couleur"
     derived = load_config_file(paths[1])
     assert derived["_base_"] == ["../s3dis/semseg-pt-v3m1-0-base.py"]
-    assert derived["epoch"] == 10 and derived["enable_wandb"] is False
+    assert derived["epoch"] == 10 and derived["eval_epoch"] == 1 and derived["enable_wandb"] is False
     assert derived["model"]["backbone"]["in_channels"] == 3
     assert derived["data"]["train"]["transform"][-1]["feat_keys"] == ("coord",)

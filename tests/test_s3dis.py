@@ -41,7 +41,9 @@ def fake_s3dis(tmp_path):
     write_points(hallway / "floor_1.txt", pts(40, 0.0))
     # ligne corrompue, comme dans certains fichiers de l'Area 5
     with open(hallway / "floor_1.txt", "ab") as f:
-        f.write(b"1.000 2.000 0.000 10 20 3\x100\n")
+        f.write(b"1.000 2.000 0.000 10 20 3\x100\n")         # parasite au milieu d'un nombre
+        f.write(b"22.350 6.692 3.048 185\x00187 182\n")      # vrai cas : Area_5/hallway_6/ceiling_1.txt
+        f.write(b"1.0 \xff\xfe\n")                           # ligne irrécupérable : ignorée
 
     (tmp_path / "Area_1" / "notes").mkdir()  # dossier sans Annotations : ignoré
     return tmp_path
@@ -49,8 +51,9 @@ def fake_s3dis(tmp_path):
 
 def test_read_points_ignore_les_caracteres_parasites(fake_s3dis):
     pts = read_points(fake_s3dis / "Area_1" / "hallway_1" / "Annotations" / "floor_1.txt")
-    assert pts.shape == (41, 6)
-    np.testing.assert_array_equal(pts[-1], [1, 2, 0, 10, 20, 30])
+    assert pts.shape == (42, 6)
+    np.testing.assert_array_equal(pts[-2], [1, 2, 0, 10, 20, 30])
+    np.testing.assert_array_equal(pts[-1], [22.35, 6.692, 3.048, 185, 187, 182])
 
 
 def test_noms_de_classes_et_de_pieces():

@@ -33,14 +33,31 @@ CLASS_ALIASES = {"stairs": "clutter"}
 AREAS = [f"Area_{i}" for i in range(1, 7)]
 TEST_AREA = "Area_5"
 
-# Certains fichiers bruts contiennent des caractères parasites (par exemple
-# dans Area_5/hallway_6) : on ne garde que ce qui peut former un nombre.
+# Certains fichiers bruts contiennent des caractères parasites. Dans
+# Area_5/hallway_6/Annotations/ceiling_1.txt, ligne 180389, un octet nul
+# sépare deux nombres : « 22.350 6.692 3.048 185\x00187 182 ».
 _NOT_NUMERIC = re.compile(rb"[^0-9eE+\-.\s]")
+
+
+def _clean_line(line):
+    """Répare une ligne abîmée : le parasite sépare deux nombres (espace) ou coupe un nombre (supprimé).
+
+    On garde la réparation qui donne 6 valeurs ; une ligne irrécupérable est ignorée.
+    """
+    if not _NOT_NUMERIC.search(line):
+        return line
+    for replacement in (b" ", b""):
+        fixed = _NOT_NUMERIC.sub(replacement, line)
+        if len(fixed.split()) == 6:
+            return fixed
+    return b""
 
 
 def read_points(path):
     """Lit un fichier "x y z r g b" et renvoie un tableau (N, 6) float64."""
-    raw = _NOT_NUMERIC.sub(b"", Path(path).read_bytes())
+    raw = Path(path).read_bytes()
+    if _NOT_NUMERIC.search(raw):  # rare : réparation ligne par ligne
+        raw = b"\n".join(_clean_line(line) for line in raw.splitlines())
     values = np.array(raw.split(), dtype=np.float64)
     if values.size % 6:
         raise ValueError(f"{path} : {values.size} valeurs, pas un multiple de 6")

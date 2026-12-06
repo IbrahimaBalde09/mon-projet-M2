@@ -130,7 +130,7 @@ Pour que les modèles se transfèrent à des scanners différents, dont notre Li
 - [x] Bibliographie ([docs/bibliographie.md](docs/bibliographie.md))
 - [x] Métriques et perturbations
 - [x] Scripts de préparation et de statistiques de S3DIS
-- [ ] Téléchargement et préparation effective de S3DIS
+- [x] Téléchargement et préparation effective de S3DIS ([docs/donnees-s3dis.md](docs/donnees-s3dis.md))
 - [x] Implémentation de PointNet++ (modèle, blocs, entraînement, évaluation)
 - [ ] Entraînement de PointNet++ sur S3DIS (GPU)
 - [x] Intégration de Pointcept (configurations SpUNet, PTv2, PTv3, évaluation dans le banc)

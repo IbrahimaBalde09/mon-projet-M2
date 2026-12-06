@@ -18,6 +18,8 @@ viz = ["open3d>=0.18", "matplotlib>=3.7"]
 lidar = ["laspy[lazrs]>=2.4", "pye57>=0.4"]
 # PyTorch : installer la version adaptée à la machine (CPU ou CUDA), voir README
 train = ["torch>=2.1"]
+# méthode classique (forêt aléatoire sur caractéristiques géométriques)
+classique = ["scikit-learn>=1.3", "scipy>=1.10"]
 dev = ["pytest>=8"]
 
 [tool.setuptools.packages.find]

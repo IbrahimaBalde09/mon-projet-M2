@@ -45,8 +45,9 @@ def test_metriques_par_piece():
     pred = np.array([0, 0, 1, 2, 2])            # une erreur, le point ignoré ne compte pas
     m = room_metrics(pred, target, num_classes=3)
     assert m["oa"] == pytest.approx(0.75)
-    # IoU : classe 0 = 1, classe 1 = 1/2, classe 2 (prédite à tort, absente) = 0
-    assert m["miou"] == pytest.approx(0.5)
+    # IoU : classe 0 = 1, classe 1 = 1/2 (l'erreur compte), classe 2 (absente, prédite à tort) hors moyenne
+    assert m["miou"] == pytest.approx(0.75)
+    assert m["miou_toutes"] == pytest.approx(0.5)    # ancienne définition : classe 2 comptée pour 0
 
 
 def test_densite_objets():

@@ -1,6 +1,6 @@
 # Segmentation de nuages de points 3D en intérieur : évaluation comparative
 
-Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (PointNet++, SpUNet/MinkUNet, Point Transformer V2 et V3) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
+Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (une méthode classique par forêt aléatoire, PointNet++, SpUNet/MinkUNet, Point Transformer V2 et V3) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
 
 ## Structure
 
@@ -15,6 +15,7 @@ src/segbench/    code du projet
   datasets/s3dis.py  lecture de S3DIS brut, conversion au format Pointcept
   datasets/blocks.py découpage en blocs 1 m x 1 m (entraînement, test par grille glissante)
   models/pointnet2.py  PointNet++ (SSG) en PyTorch pur
+  models/classique.py  forêt aléatoire sur caractéristiques géométriques (sans GPU)
   stats.py         statistiques de complexité des scènes
   robustness.py    banc d'évaluation de robustesse (mêmes perturbations pour tous les modèles)
   complexity.py    lien entre mIoU par pièce et complexité (Spearman, terciles)
@@ -52,6 +53,12 @@ Préparation de S3DIS (après téléchargement, voir [data/README.md](data/READM
 ```bash
 python scripts/prepare_s3dis.py --raw data/raw/s3dis/Stanford3dDataset_v1.2_Aligned_Version --out data/processed/s3dis
 python scripts/s3dis_stats.py --data data/processed/s3dis --out outputs/s3dis_stats.csv
+```
+
+Méthode classique, sans GPU (`pip install -e ".[classique]"`) : caractéristiques géométriques multi-échelles sur des voxels de 5 cm, puis forêt aléatoire. Le `model.joblib` produit s'évalue avec les mêmes scripts que les autres méthodes (`--checkpoint outputs/classique/model.joblib`) :
+
+```bash
+python scripts/train_classique.py --data data/processed/s3dis --out outputs/classique
 ```
 
 Entraînement de PointNet++ (test sur l'Area 5) :
@@ -132,6 +139,7 @@ Pour que les modèles se transfèrent à des scanners différents, dont notre Li
 - [x] Scripts de préparation et de statistiques de S3DIS
 - [x] Téléchargement et préparation effective de S3DIS ([docs/donnees-s3dis.md](docs/donnees-s3dis.md))
 - [x] Implémentation de PointNet++ (modèle, blocs, entraînement, évaluation)
+- [x] Méthode classique (forêt aléatoire), entraînée et évaluée sur S3DIS sans GPU
 - [ ] Entraînement de PointNet++ sur S3DIS (GPU)
 - [x] Intégration de Pointcept (configurations SpUNet, PTv2, PTv3, évaluation dans le banc)
 - [ ] Entraînement des modèles Pointcept (GPU)

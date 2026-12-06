@@ -59,6 +59,7 @@ def plot(rows, corr, path, title):
         ax.set_ylabel("mIoU de la pièce (%)")
         ax.set_title(f"rho = {corr[f]['rho']:+.2f}  (p = {corr[f]['p']:.3f})", fontsize=10)
         ax.grid(alpha=0.3)
+        ax.locator_params(axis="x", nbins=5)   # évite les graduations qui se chevauchent (grandes valeurs)
     for ax in axes.ravel()[len(factors):]:
         ax.axis("off")
     fig.suptitle(title)

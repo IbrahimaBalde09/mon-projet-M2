@@ -28,9 +28,22 @@ FACTORS = ("n_points", "area_m2", "density_m2", "n_objects", "objects_per_m2",
 
 
 def room_metrics(pred, target, num_classes, ignore_index=-1):
-    """Métriques d'une pièce. Une classe absente de la pièce mais prédite compte pour un IoU de 0."""
-    m = metrics_from_confusion(confusion_matrix(pred, target, num_classes, ignore_index))
-    return {"oa": float(m["oa"]), "macc": float(m["macc"]), "miou": float(m["miou"])}
+    """Métriques d'une pièce : la mIoU est la moyenne sur les classes présentes dans la pièce.
+
+    Les erreurs comptent toujours (un point mal classé fait baisser l'IoU de sa
+    vraie classe). En revanche, une classe absente de la pièce mais prédite par
+    erreur n'entre pas dans la moyenne avec un IoU de 0. Sinon les pièces
+    simples (un couloir à 5 classes) seraient pénalisées mécaniquement : sur
+    S3DIS, cela créait une fausse corrélation positive entre le nombre de
+    classes et la mIoU (rho = +0,71 avec la méthode classique).
+    ``miou_toutes`` garde l'ancienne définition, pour comparaison.
+    """
+    cm = confusion_matrix(pred, target, num_classes, ignore_index)
+    m = metrics_from_confusion(cm)
+    present = cm.sum(axis=1) > 0
+    return {"oa": float(m["oa"]), "macc": float(m["macc"]),
+            "miou": float(np.nanmean(m["iou"][present])) if present.any() else float("nan"),
+            "miou_toutes": float(m["miou"])}
 
 
 def add_derived(stats):

@@ -7,6 +7,7 @@ Tous les résultats portent sur **S3DIS, Area 5** (68 pièces, 78,6 millions de 
 | Méthode | Famille | OA | mAcc | mIoU | Matériel |
 |---|---|---|---|---|---|
 | Classique (forêt aléatoire) | caractéristiques géométriques | 77,0 | 54,0 | **41,7** | CPU, 10 min d'entraînement |
+| Classique sans couleur | caractéristiques géométriques | 74,9 | 54,9 | 40,0 | CPU |
 | PointNet++ | MLP sur points | à venir | | | GPU (Kaggle) |
 | SpUNet | convolutions creuses | à venir | | | GPU |
 | Point Transformer V2 | attention locale | à venir | | | GPU |
@@ -35,6 +36,10 @@ Commande : `python scripts/train_classique.py --data data/processed/s3dis --out 
 
 **Caractéristiques les plus utiles** (importance dans la forêt) : la hauteur au-dessus du sol (17 %), la hauteur sous le plafond (11 %), la distance au bord de la pièce (10 %), puis la verticalité aux trois échelles (environ 5 % chacune). Le contexte de position dans la pièce compte plus que la forme locale.
 
+### Sans couleur
+
+Entraînée et testée sans couleur (`--no-color`, 27 caractéristiques), la méthode classique obtient **OA 74,9, mAcc 54,9, mIoU 40,0**, soit 1,7 point de moins qu'avec la couleur. La fenêtre perd le plus (de 27,1 à 15,7) : le verre se reconnaît surtout à sa couleur. La porte gagne même (de 22,4 à 29,8). Pour un LiDAR sans couleur, cette version est donc presque aussi bonne.
+
 ## Complexité des scènes
 
 Commande : `python scripts/eval_complexity.py --data data/processed/s3dis --checkpoint outputs/classique/model.joblib --name classique --out outputs/complexite/classique.csv --plot outputs/complexite/classique.png`
@@ -59,10 +64,6 @@ mIoU moyenne par tercile du nombre de classes : **58,4 %** (4 à 8 classes), **5
 ### Point de méthode : quelle mIoU par pièce ?
 
 Une première version calculait la mIoU d'une pièce sur toutes les classes vues, y compris celles **absentes de la pièce mais prédites par erreur** (comptées avec une IoU de 0). Les pièces simples s'en trouvaient pénalisées mécaniquement : un couloir à 5 classes, avec 3 fausses détections, voit sa moyenne divisée par 8 au lieu de 5. Cette définition donnait une corrélation **positive** et trompeuse avec le nombre de classes (ρ = +0,71). La mIoU par pièce est maintenant la moyenne sur les **classes présentes** dans la pièce. Les erreurs restent comptées, car un point mal classé fait baisser l'IoU de sa vraie classe. Le CSV garde l'ancienne valeur (`miou_toutes`) pour comparaison. Ce choix mérite un paragraphe dans le mémoire : la conclusion s'inverse selon la définition.
-
-### Sans couleur
-
-Entraînée et testée sans couleur (`--no-color`, 27 caractéristiques), la méthode classique obtient **OA 74,9, mAcc 54,9, mIoU 40,0**, soit 1,7 point de moins qu'avec la couleur. La fenêtre perd le plus (de 27,1 à 15,7) : le verre se reconnaît surtout à sa couleur. La porte gagne même (de 22,4 à 29,8). Pour un LiDAR sans couleur, cette version est donc presque aussi bonne.
 
 ## Robustesse
 

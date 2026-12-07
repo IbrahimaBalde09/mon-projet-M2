@@ -115,6 +115,12 @@ Segmenter un scan (un modèle entraîné avec `--no-color` si le scanner ne capt
 python scripts/predict_scan.py --checkpoint outputs/pointnet2/best.pth --input mes_scans/bureau.ply --out outputs/scans/bureau_segmente.ply --show
 ```
 
+Sans GPU, la méthode classique entraînée sans couleur (`train_classique.py --no-color`, 40,0 % de mIoU sur l'Area 5) segmente un scan sur CPU :
+
+```bash
+python scripts/predict_scan.py --checkpoint outputs/classique_sans_couleur/model.joblib --input mes_scans/bureau.ply --out outputs/scans/bureau_classique.ply --show
+```
+
 Options utiles : `--scale 0.001` si le fichier est en millimètres, `--up y` si l'axe vertical est y.
 
 ### Tester toute la chaîne en local, sans S3DIS

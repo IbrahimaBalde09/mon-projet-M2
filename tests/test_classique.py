@@ -110,3 +110,28 @@ def test_robuste_aux_points_aberrants():
     for name in ("hauteur_sol", "hauteur_plafond"):   # sans percentiles, hauteur_plafond bondirait de 47 m
         j = names.index(name)
         assert abs(np.median(X2[:, j]) - np.median(X[:, j])) < 0.01
+
+
+def test_predict_scan_avec_la_methode_classique(tmp_path):
+    """Un scan sans couleur, en millimètres et y vers le haut, segmenté par predict_scan.py."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    o3d = pytest.importorskip("open3d")
+    model = ClassicSegmenter(13, use_color=False, n_estimators=20, n_jobs=1)
+    samples = [model.room_samples(piece(seed=s, n_box=3), max_voxels=2000) for s in range(3)]
+    model.fit(np.concatenate([s[0] for s in samples]), np.concatenate([s[1] for s in samples]))
+    model.save(tmp_path / "model.joblib")
+
+    test = piece(seed=10, n_box=2)
+    xyz = test["coord"][:, [0, 2, 1]].astype(np.float64) * 1000   # y vers le haut, en mm
+    o3d.io.write_point_cloud(str(tmp_path / "scan.ply"), o3d.geometry.PointCloud(o3d.utility.Vector3dVector(xyz)))
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "predict_scan.py"
+    subprocess.run([sys.executable, str(script), "--checkpoint", str(tmp_path / "model.joblib"),
+                    "--input", str(tmp_path / "scan.ply"), "--out", str(tmp_path / "seg.ply"),
+                    "--scale", "0.001", "--up", "y", "--voxel-size", "0"], check=True, capture_output=True)
+    pred = np.load(tmp_path / "seg.npy")
+    assert pred.shape == test["segment"].shape
+    assert (pred == test["segment"]).mean() > 0.9

@@ -33,7 +33,6 @@ import torch
 
 from segbench.datasets.blocks import predict_room
 from segbench.datasets.s3dis import CLASSES
-from segbench.models.pointnet2 import load_pointnet2
 from segbench.scan_io import read_scan
 
 PALETTE = np.array([
@@ -52,15 +51,16 @@ def voxel_representatives(coord, voxel_size):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--checkpoint", type=Path, required=True,
+                        help="best.pth (PointNet++) ou model.joblib (méthode classique)")
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="fichier .ply de sortie")
     parser.add_argument("--scale", type=float, default=1.0, help="facteur vers les mètres (0.001 si en mm)")
     parser.add_argument("--up", choices=["z", "y"], default="z", help="axe vertical du fichier")
     parser.add_argument("--voxel-size", type=float, default=0.02, help="0 pour garder tous les points")
-    parser.add_argument("--num-point", type=int, default=4096)
-    parser.add_argument("--stride", type=float, default=0.5)
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--num-point", type=int, default=4096, help="PointNet++ : points par bloc")
+    parser.add_argument("--stride", type=float, default=0.5, help="PointNet++ : pas de la grille glissante (m)")
+    parser.add_argument("--batch-size", type=int, default=16, help="PointNet++ : blocs par lot")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--show", action="store_true", help="afficher le résultat dans une fenêtre Open3D")
     args = parser.parse_args()
@@ -73,7 +73,21 @@ def main():
     if extent[2] > 10 or extent.max() > 100:
         print("Attention : dimensions inhabituelles pour une pièce. Vérifier --scale et --up.")
 
-    model, use_color = load_pointnet2(args.checkpoint, len(CLASSES), args.device)
+    if args.checkpoint.suffix == ".joblib":  # méthode classique, toujours sur CPU
+        from segbench.models.classique import ClassicSegmenter
+
+        model = ClassicSegmenter.load(args.checkpoint)
+        use_color, device = model.use_color, "cpu (méthode classique)"
+        predict = model.predict_scene
+    else:
+        from segbench.models.pointnet2 import load_pointnet2
+
+        model, use_color = load_pointnet2(args.checkpoint, len(CLASSES), args.device)
+        device = args.device
+
+        def predict(scene):
+            return predict_room(model, scene, len(CLASSES), num_point=args.num_point, stride=args.stride,
+                                batch_size=args.batch_size, device=args.device, use_color=use_color)
     if use_color and color is None:
         raise SystemExit("Ce scan n'a pas de couleur mais le modèle en attend : entraîner avec --no-color.")
 
@@ -82,9 +96,8 @@ def main():
     else:
         kept, inverse = np.arange(len(coord)), np.arange(len(coord))
     scene = {"coord": coord[kept], "color": None if color is None else color[kept]}
-    print(f"{len(kept):,} points après sous-échantillonnage, prédiction sur {args.device}...")
-    pred = predict_room(model, scene, len(CLASSES), num_point=args.num_point, stride=args.stride,
-                        batch_size=args.batch_size, device=args.device, use_color=use_color)[inverse]
+    print(f"{len(kept):,} points après sous-échantillonnage, prédiction sur {device}...")
+    pred = np.asarray(predict(scene))[inverse]
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     out = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(coord.astype(np.float64)))

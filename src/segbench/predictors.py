@@ -1,7 +1,8 @@
-"""Choix du modèle à évaluer : notre PointNet++ ou un modèle Pointcept.
+"""Choix du modèle à évaluer : méthode classique, notre PointNet++ ou un modèle Pointcept.
 
 Les scripts d'évaluation (robustesse, complexité) appellent ``build_predictor`` :
-avec ``config``, c'est un modèle Pointcept (configuration + model_best.pth),
+un fichier .joblib est la méthode classique (train_classique.py) ; avec
+``config``, c'est un modèle Pointcept (configuration + model_best.pth) ;
 sinon un checkpoint de train_pointnet2.py.
 """
 
@@ -9,7 +10,7 @@ sinon un checkpoint de train_pointnet2.py.
 def add_model_args(parser):
     """Options communes des scripts d'évaluation pour désigner le modèle."""
     parser.add_argument("--checkpoint", required=True,
-                        help="best.pth (PointNet++) ou exp/.../model/model_best.pth (Pointcept)")
+                        help="model.joblib (classique), best.pth (PointNet++) ou model_best.pth (Pointcept)")
     parser.add_argument("--config", default=None,
                         help="configuration Pointcept du modèle (absent : PointNet++)")
     parser.add_argument("--tta", action="store_true",
@@ -21,6 +22,10 @@ def add_model_args(parser):
 
 
 def build_predictor(args, num_classes, device):
+    if str(args.checkpoint).endswith(".joblib"):   # méthode classique (train_classique.py), sur CPU
+        from segbench.models.classique import ClassicSegmenter
+
+        return ClassicSegmenter.load(args.checkpoint).predict_scene
     if args.config:
         from segbench.pointcept_bridge import pointcept_predictor
 

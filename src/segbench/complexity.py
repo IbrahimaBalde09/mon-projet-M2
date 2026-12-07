@@ -26,6 +26,17 @@ from segbench.metrics import confusion_matrix, metrics_from_confusion
 FACTORS = ("n_points", "area_m2", "density_m2", "n_objects", "objects_per_m2",
            "n_classes", "class_entropy", "frac_clutter")
 
+FACTOR_LABELS = {
+    "n_points": "nombre de points",
+    "area_m2": "surface (m²)",
+    "density_m2": "points par m² au sol",
+    "n_objects": "nombre d'objets",
+    "objects_per_m2": "objets par m²",
+    "n_classes": "nombre de classes",
+    "class_entropy": "entropie des classes (bits)",
+    "frac_clutter": "part de « clutter »",
+}
+
 
 def room_metrics(pred, target, num_classes, ignore_index=-1):
     """Métriques d'une pièce : la mIoU est la moyenne sur les classes présentes dans la pièce.

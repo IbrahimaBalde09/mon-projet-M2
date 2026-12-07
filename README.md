@@ -19,6 +19,7 @@ src/segbench/    code du projet
   stats.py         statistiques de complexité des scènes
   robustness.py    banc d'évaluation de robustesse (mêmes perturbations pour tous les modèles)
   complexity.py    lien entre mIoU par pièce et complexité (Spearman, terciles)
+  comparison.py, figures.py  comparaison de plusieurs méthodes (tableaux, test apparié, figures)
   pointcept_cfg.py, pointcept_bridge.py  configurations et prédiction des modèles Pointcept
   predictors.py    choix du modèle évalué (PointNet++ ou Pointcept)
   scan_io.py, scan_stats.py  lecture et analyse de nos scans LiDAR
@@ -84,6 +85,12 @@ python scripts/eval_complexity.py --data data/processed/s3dis --checkpoint outpu
 
 Avec `--corruption gaussian_noise --severity 3`, la même analyse porte sur les pièces perturbées (les scènes complexes souffrent-elles plus du bruit ?).
 
+Comparaison de plusieurs méthodes : tableau d'ensemble, IoU par classe, robustesse relative, corrélations avec la complexité et comparaison appariée pièce par pièce (gain moyen, pièces gagnées, test du signe, facteurs liés au gain). Chaque source est facultative ; le rapport `comparaison.md` et ses figures sont écrits dans `--out` :
+
+```bash
+python scripts/compare_methods.py --metrics classique=outputs/classique/metrics.json pointnet2=outputs/pointnet2/metrics.json --robustness outputs/robustesse/*.csv --complexity outputs/complexite/*.csv --reference classique --out outputs/comparaison
+```
+
 ### Sur Kaggle (GPU gratuit)
 
 En attendant un serveur GPU : le notebook [notebooks/kaggle_segbench.ipynb](notebooks/kaggle_segbench.ipynb) prépare S3DIS, entraîne un modèle (avec reprise d'une session à l'autre) et l'évalue, une étape par session. Mode d'emploi : [docs/guide-kaggle.md](docs/guide-kaggle.md). L'entraînement de PointNet++ accepte `--max-hours` (arrêt propre) et `--resume` (reprise depuis `last.pth`).
@@ -145,5 +152,6 @@ Pour que les modèles se transfèrent à des scanners différents, dont notre Li
 - [ ] Entraînement des modèles Pointcept (GPU)
 - [x] Banc d'évaluation de robustesse (évaluation, CSV, courbes)
 - [x] Outil d'analyse de la complexité des scènes
+- [x] Outil de comparaison des méthodes (tableaux, test apparié, figures)
 - [ ] Étude de robustesse sur les modèles entraînés (densité, bruit, occlusion, complexité)
 - [ ] Analyse et rédaction

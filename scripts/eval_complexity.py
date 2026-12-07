@@ -23,22 +23,13 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from segbench.complexity import FACTOR_LABELS as LABELS
 from segbench.complexity import FACTORS, add_derived, by_bins, correlations, room_metrics
 from segbench.corruptions import IGNORE_INDEX, SEVERITIES, corrupt
 from segbench.datasets.s3dis import CLASSES, TEST_AREA, load_scene, room_type
 from segbench.predictors import add_model_args, build_predictor
 from segbench.stats import room_stats
 
-LABELS = {
-    "n_points": "nombre de points",
-    "area_m2": "surface (m²)",
-    "density_m2": "points par m² au sol",
-    "n_objects": "nombre d'objets",
-    "objects_per_m2": "objets par m²",
-    "n_classes": "nombre de classes",
-    "class_entropy": "entropie des classes (bits)",
-    "frac_clutter": "part de « clutter »",
-}
 
 
 def plot(rows, corr, path, title):

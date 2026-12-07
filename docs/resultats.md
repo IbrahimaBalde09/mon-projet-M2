@@ -60,6 +60,33 @@ mIoU moyenne par tercile du nombre de classes : **58,4 %** (4 à 8 classes), **5
 
 Une première version calculait la mIoU d'une pièce sur toutes les classes vues, y compris celles **absentes de la pièce mais prédites par erreur** (comptées avec une IoU de 0). Les pièces simples s'en trouvaient pénalisées mécaniquement : un couloir à 5 classes, avec 3 fausses détections, voit sa moyenne divisée par 8 au lieu de 5. Cette définition donnait une corrélation **positive** et trompeuse avec le nombre de classes (ρ = +0,71). La mIoU par pièce est maintenant la moyenne sur les **classes présentes** dans la pièce. Les erreurs restent comptées, car un point mal classé fait baisser l'IoU de sa vraie classe. Le CSV garde l'ancienne valeur (`miou_toutes`) pour comparaison. Ce choix mérite un paragraphe dans le mémoire : la conclusion s'inverse selon la définition.
 
+### Sans couleur
+
+Entraînée et testée sans couleur (`--no-color`, 27 caractéristiques), la méthode classique obtient **OA 74,9, mAcc 54,9, mIoU 40,0**, soit 1,7 point de moins qu'avec la couleur. La fenêtre perd le plus (de 27,1 à 15,7) : le verre se reconnaît surtout à sa couleur. La porte gagne même (de 22,4 à 29,8). Pour un LiDAR sans couleur, cette version est donc presque aussi bonne.
+
 ## Robustesse
 
-En cours : banc de robustesse de la méthode classique (6 perturbations, niveaux 1, 3 et 5).
+Commande : `python scripts/eval_robustness.py --data data/processed/s3dis --checkpoint outputs/classique/model.joblib --name classique --out outputs/robustesse/classique.csv --severities 1 3 5`. Chaque condition porte sur les 68 pièces de l'Area 5, avec une graine fixée.
+
+![Robustesse de la méthode classique](figures/robustesse_classique.png)
+
+| Perturbation | Niveau 1 | Niveau 3 | Niveau 5 | Robustesse relative |
+|---|---|---|---|---|
+| Aucune | 41,7 | | | |
+| Densité, tirage aléatoire (75 / 25 / 5 % des points) | 41,8 | 41,8 | 42,3 | 100,6 % |
+| Densité, voxels (2 / 8 / 16 cm) | 41,7 | 42,1 | 36,2 | 95,8 % |
+| Bruit gaussien (σ = 0,5 / 2 / 5 cm) | 39,8 | 23,1 | **7,6** | **56,3 %** |
+| Points aberrants (+1 / +5 / +20 %) | 37,7 | 32,4 | 27,3 | 77,8 % |
+| Occlusions (1 / 4 / 8 trous de 50 cm) | 41,7 | 41,5 | 41,4 | 99,5 % |
+| Couleur retirée au test | 35,7 | | | 85,5 % |
+
+*mIoU en %. Robustesse relative : mIoU moyenne perturbée ÷ mIoU propre, sur les niveaux évalués (indicateur inspiré de Robo3D).*
+
+**Lecture.**
+- **La densité ne gêne pas la méthode classique.** Avec 5 % des points, la mIoU ne bouge pas : la réduction en voxels de 5 cm efface les différences de densité. Elle ne décroche qu'avec des voxels de 16 cm, plus gros que ceux qu'elle utilise, quand les petits objets disparaissent.
+- **Le bruit est son point faible.** De 41,7 % à 23,1 % avec σ = 2 cm, puis 7,6 % avec 5 cm. Ses caractéristiques (planéité, verticalité) décrivent la forme locale, et c'est précisément ce que le bruit détruit : un mur bruité n'a plus l'air plat.
+- **Les points aberrants** dégradent aussi les caractéristiques locales des voxels proches des surfaces (−14 points avec 20 % de points ajoutés). Les hauteurs, calculées entre percentiles, résistent.
+- **Les occlusions n'ont presque pas d'effet** : retirer des sphères de 50 cm ne change pas la forme de ce qui reste.
+- **La couleur retirée au test** coûte 6 points (35,7 %), plus que de se passer de la couleur dès l'entraînement (40,0 %). Pour un capteur sans couleur, il vaut mieux entraîner sans couleur que d'utiliser un modèle prévu pour la couleur.
+
+**Question pour la suite :** les réseaux de neurones, qui apprennent leurs propres caractéristiques, sont-ils plus robustes au bruit que ces caractéristiques géométriques faites à la main ? En sens inverse, souffrent-ils davantage d'une baisse de densité ? C'est ce que la comparaison avec PointNet++ et PTv3 dira.

@@ -65,6 +65,12 @@ mIoU moyenne par tercile du nombre de classes : **58,4 %** (4 à 8 classes), **5
 
 Une première version calculait la mIoU d'une pièce sur toutes les classes vues, y compris celles **absentes de la pièce mais prédites par erreur** (comptées avec une IoU de 0). Les pièces simples s'en trouvaient pénalisées mécaniquement : un couloir à 5 classes, avec 3 fausses détections, voit sa moyenne divisée par 8 au lieu de 5. Cette définition donnait une corrélation **positive** et trompeuse avec le nombre de classes (ρ = +0,71). La mIoU par pièce est maintenant la moyenne sur les **classes présentes** dans la pièce. Les erreurs restent comptées, car un point mal classé fait baisser l'IoU de sa vraie classe. Le CSV garde l'ancienne valeur (`miou_toutes`) pour comparaison. Ce choix mérite un paragraphe dans le mémoire : la conclusion s'inverse selon la définition.
 
+### Couleur ou pas : comparaison pièce par pièce
+
+`scripts/compare_methods.py` compare les deux versions sur les mêmes 68 pièces. Sans couleur, la mIoU par pièce baisse de 0,8 point en moyenne (médiane −1,0). La version sans couleur gagne dans 27 pièces et perd dans 41. Le test du signe n'est pas significatif (p = 0,11) : la couleur aide un peu, mais pas de façon systématique. Les deux versions réagissent de la même façon à la complexité. Le nombre de classes reste le facteur le plus lié à la mIoU (ρ = −0,48 avec couleur, −0,51 sans). Aucun facteur n'explique où la couleur aide (|ρ| ≤ 0,20, aucun p < 0,05).
+
+![mIoU par pièce, avec ou sans couleur](figures/apparie_couleur.png)
+
 ## Robustesse
 
 Commande : `python scripts/eval_robustness.py --data data/processed/s3dis --checkpoint outputs/classique/model.joblib --name classique --out outputs/robustesse/classique.csv --severities 1 3 5`. Chaque condition porte sur les 68 pièces de l'Area 5, avec une graine fixée.

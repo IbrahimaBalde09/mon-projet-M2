@@ -28,7 +28,7 @@ tests/           tests unitaires (pytest)
 
 ## Installation (Windows, local)
 
-Python 3.10 à 3.12 (Open3D et PyTorch ne suivent pas encore les versions plus récentes).
+Python 3.10 ou plus récent. En local, préférer 3.12 : Open3D (visualisation, scans LiDAR) ne suit pas toujours les dernières versions. Kaggle utilise Python 3.13, qui suffit pour la préparation, l'entraînement et l'évaluation.
 
 ```bash
 py -3.12 -m venv .venv

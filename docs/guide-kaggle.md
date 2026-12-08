@@ -16,7 +16,13 @@ Une session Kaggle ne garde rien d'une fois sur l'autre, sauf ce qu'on enregistr
 
 1. **Créer un compte Kaggle** et vérifier son numéro de téléphone (*Settings → Phone verification*). Sans cette vérification, pas de GPU ni d'Internet dans les notebooks.
 2. **Télécharger S3DIS** via le [formulaire de Stanford](https://docs.google.com/forms/d/e/1FAIpQLScDimvNMCGhy_rmBA2gHfDu3naktRm6A8BPwAWWDv-Uhm6Shw/viewform?c=0&w=1) : le fichier `Stanford3dDataset_v1.2_Aligned_Version.zip`, d'environ 4 Go.
-3. **Créer le jeu de données `s3dis-brut`** : *Datasets → New Dataset*, envoyer le .zip (Kaggle le décompresse), et le laisser **privé**. La licence de S3DIS interdit de le redistribuer.
+3. **Créer le jeu de données `s3dis-brut`**, **privé** : la licence de S3DIS interdit de le redistribuer. Le .zip pèse 4,4 Go et contient 11 257 fichiers. Par le navigateur (*Datasets → New Dataset*), l'envoi reste souvent bloqué. Mieux vaut passer par l'outil Kaggle en ligne de commande :
+   - sur Kaggle, *Settings → API → Create New Token*, puis ranger le fichier `kaggle.json` téléchargé dans `C:\Users\<nom>\.kaggle\` ; c'est une clé personnelle, à ne jamais partager ni versionner ;
+   - installer l'outil : `pip install kaggle` ;
+   - mettre le .zip seul dans un dossier, avec un fichier `dataset-metadata.json` (`{"title": "s3dis-brut", "id": "<identifiant Kaggle>/s3dis-brut", "licenses": [{"name": "other"}]}`) ;
+   - lancer `kaggle datasets create -p <dossier>`. Le jeu de données est privé par défaut.
+
+   Que Kaggle décompresse le .zip ou non, le notebook s'y retrouve. S'il reste compressé, le notebook n'en extrait que les annotations (9 833 fichiers, 9 Go) au début de la session.
 4. **Importer le notebook** : *Code → New Notebook*, puis *File → Import Notebook*, et choisir `notebooks/kaggle_segbench.ipynb` du projet.
 
 ## Étape 1 : préparation de S3DIS (une seule fois, sans GPU)

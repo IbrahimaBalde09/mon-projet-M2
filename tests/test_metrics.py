@@ -50,3 +50,26 @@ def test_accumulation_sur_plusieurs_scenes():
 def test_etiquette_hors_bornes():
     with pytest.raises(ValueError):
         confusion_matrix(np.array([0]), np.array([5]), num_classes=2)
+
+
+def test_toutes_les_metriques_a_la_main():
+    target = np.array([0, 0, 1, 1])
+    pred = np.array([0, 1, 1, 1])
+    m = metrics_from_confusion(confusion_matrix(pred, target, num_classes=2))
+    # précision : classe 0 = 1/1, classe 1 = 2/3 ; F1 : classe 0 = 2/3, classe 1 = 4/5
+    np.testing.assert_allclose(m["precision"], [1.0, 2 / 3])
+    np.testing.assert_allclose(m["f1"], [2 / 3, 4 / 5])
+    assert m["mprec"] == pytest.approx((1 + 2 / 3) / 2)
+    assert m["mf1"] == pytest.approx((2 / 3 + 4 / 5) / 2)
+    # FWIoU : fréquences 1/2 et 1/2
+    assert m["fwiou"] == pytest.approx(0.5 * 1 / 2 + 0.5 * 2 / 3)
+    # kappa : po = 3/4, pe = (2*1 + 2*3) / 16 = 1/2
+    assert m["kappa"] == pytest.approx((3 / 4 - 1 / 2) / (1 - 1 / 2))
+
+
+def test_classe_jamais_predite_precision_nulle():
+    target = np.array([0, 1])
+    pred = np.array([0, 0])
+    m = metrics_from_confusion(confusion_matrix(pred, target, num_classes=2))
+    assert m["precision"][1] == 0.0
+    assert m["kappa"] == pytest.approx(0.0)

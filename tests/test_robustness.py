@@ -73,3 +73,29 @@ def test_relative_robustness():
         {"corruption": "gaussian_noise", "miou": 0.6},
     ]
     assert relative_robustness(rows) == {"gaussian_noise": pytest.approx(0.75)}
+
+
+def test_matrice_de_confusion_gardee(scenes):
+    from segbench.robustness import decode_confusion, recompute
+
+    row = evaluate_condition(lambda s: np.asarray(s["segment"]).clip(0), scenes, 3)
+    cm = decode_confusion(row["confusion"])
+    assert cm.shape == (3, 3)
+    assert recompute(row)["miou"] == pytest.approx(row["miou"])
+    for key in ("fwiou", "mprec", "mf1", "kappa"):
+        assert key in row
+
+
+def test_erreurs_de_corruption():
+    from segbench.robustness import corruption_errors
+
+    def rows(clean, noisy):
+        return [{"corruption": "clean", "severity": 0, "miou": clean}] + [
+            {"corruption": "bruit", "severity": s, "miou": v} for s, v in enumerate(noisy, 1)]
+
+    ref = rows(0.5, [0.4, 0.3])        # erreurs 0.6 + 0.7 = 1.3 ; chute 0.1 + 0.2 = 0.3
+    model = rows(0.7, [0.65, 0.55])    # erreurs 0.35 + 0.45 = 0.8 ; chute 0.05 + 0.15 = 0.2
+    ce = corruption_errors(model, ref)["bruit"]
+    assert ce["ce"] == pytest.approx(0.8 / 1.3)
+    assert ce["rce"] == pytest.approx(0.2 / 0.3)
+    assert corruption_errors(ref, ref)["bruit"] == {"ce": pytest.approx(1.0), "rce": pytest.approx(1.0)}

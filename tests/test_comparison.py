@@ -110,6 +110,8 @@ def test_compare_methods_script(tmp_path):
                     "## Comparaison appariée par pièce", "### b contre a"):
         assert heading in report
     assert "| b | 8 | 5,0 | 5,0 | 8 / 0 | 0,008 |" in report
+    assert "### Erreur de corruption (mCE, RmCE)" in report and "**mCE / RmCE**" in report
+    assert "| Méthode | OA | mAcc | mIoU | mRR |" in report
     for png in ("iou_par_classe", "robustesse_courbes", "robustesse_relative", "complexite_rho", "apparie_b"):
         assert (out / f"{png}.png").exists()
 

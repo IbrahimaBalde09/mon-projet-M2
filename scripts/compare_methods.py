@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 from segbench.comparison import (
-    by_model, class_names, clean_metrics, fmt, fmt_p, markdown_table, paired_rooms, paired_summary,
+    by_model, class_names, clean_metrics, corruption_error_summary, fmt, fmt_p, markdown_table, paired_rooms, paired_summary,
     parse_named, read_csv, read_metrics, robustness_levels, robustness_summary,
 )
 from segbench.complexity import FACTOR_LABELS, correlations
@@ -48,15 +48,47 @@ def bold_best(cells, values):
     return [f"**{c}**" if v is not None and c == best_cell else c for c, v in zip(cells, values)]
 
 
+OVERALL = [("oa", "OA"), ("macc", "mAcc"), ("miou", "mIoU"), ("fwiou", "FWIoU"), ("mprec", "mPrec"),
+           ("mf1", "mF1"), ("kappa", "κ")]
+
+
 def section_overall(metrics, rr):
-    rows = []
-    for m, v in metrics.items():
-        rows.append([m, fmt(v["oa"]), fmt(v["macc"]), fmt(v["miou"]),
-                     fmt(rr[m]["moyenne"]) if rr.get(m, {}).get("moyenne") is not None else "–"])
+    keys = [(k, label) for k, label in OVERALL if any(k in v for v in metrics.values())]
+    methods = list(metrics)
+    columns = []
+    for k, _ in keys:
+        vals = [metrics[m].get(k) for m in methods]
+        columns.append(bold_best([fmt(v) if v is not None else "–" for v in vals], vals))
+    mrr = [rr.get(m, {}).get("moyenne") for m in methods]
+    columns.append(bold_best([fmt(v) if v is not None else "–" for v in mrr], mrr))
+    rows = [[m] + [col[i] for col in columns] for i, m in enumerate(methods)]
     return ["## Tableau d'ensemble", "",
-            markdown_table(["Méthode", "OA", "mAcc", "mIoU", "Robustesse relative moyenne"], rows), "",
-            "*En %. Robustesse relative : mIoU perturbée ÷ mIoU propre, moyennée sur les perturbations géométriques "
-             "évaluées (le retrait de la couleur est à part, car il ne s'applique pas aux méthodes sans couleur).*", ""]
+            markdown_table(["Méthode"] + [label for _, label in keys] + ["mRR"], rows), "",
+            "*En %, nuage propre (κ : kappa de Cohen × 100). OA : points bien classés ; mAcc : exactitude moyenne "
+            "par classe ; mIoU : IoU moyenne par classe (métrique principale) ; FWIoU : IoU pondérée par la "
+            "fréquence des classes ; mPrec, mF1 : précision et F1 moyens par classe. mRR : taux de résilience "
+            "moyen, mIoU perturbée ÷ mIoU propre, sur les perturbations géométriques (le retrait de la couleur est "
+            "à part, car il ne s'applique pas aux méthodes sans couleur).*", ""]
+
+
+def section_corruption_errors(models, reference):
+    lines = ["### Erreur de corruption (mCE, RmCE)", "",
+             f"Référence : **{reference}** (100 %). CE : erreur (1 − mIoU) cumulée sur les niveaux, rapportée à "
+             "celle de la référence ; RCE : même rapport sur la chute par rapport au nuage propre. "
+             "Moins de 100 % : plus robuste que la référence. Le mCE mêle précision et robustesse, le RmCE ne "
+             "mesure que la chute (indéfini si la référence ne chute pas).", ""]
+    methods = list(models)
+    ce = {m: corruption_error_summary(models[m], models[reference]) for m in methods}
+    corruptions = [c for c in dict.fromkeys(c for m in methods for c in ce[m]) if c != "moyenne"] + ["moyenne"]
+    rows = []
+    for c in corruptions:
+        cells = []
+        for m in methods:
+            v = ce[m].get(c)
+            cells.append("–" if v is None else f"{fmt(v['ce'])} / {fmt(v['rce'])}")
+        label = "**mCE / RmCE**" if c == "moyenne" else CORRUPTION_TITLES.get(c, c)
+        rows.append([label] + cells)
+    return lines + [markdown_table(["Perturbation (CE / RCE)"] + methods, rows), ""]
 
 
 def section_classes(metrics, out):
@@ -71,7 +103,7 @@ def section_classes(metrics, out):
             "![IoU par classe](iou_par_classe.png)", ""]
 
 
-def section_robustness(rob_rows, rr, out):
+def section_robustness(rob_rows, rr, out, reference=None):
     models = by_model(rob_rows)
     corruptions = list(dict.fromkeys(r["corruption"] for r in rob_rows if r["corruption"] != "clean"))
     methods = list(models)
@@ -91,6 +123,9 @@ def section_robustness(rob_rows, rr, out):
             vals = [levels[m].get((c, s)) for m in methods]
             detail.append([f"{CORRUPTION_TITLES.get(c, c)}, niveau {s}"] + bold_best([fmt(v) for v in vals], vals))
     lines += ["mIoU par niveau (%) :", "", markdown_table(["Condition"] + methods, detail), ""]
+
+    if reference in models and len(models) > 1:
+        lines += section_corruption_errors(models, reference)
 
     figures.robustness_curves(rob_rows, out / "robustesse_courbes.png")
     figures.relative_robustness_bars(rr, out / "robustesse_relative.png")
@@ -151,7 +186,8 @@ def main():
     parser.add_argument("--metrics", nargs="*", default=[], help="nom=chemin/metrics.json (une par méthode)")
     parser.add_argument("--robustness", nargs="*", type=Path, default=[], help="CSV de eval_robustness.py")
     parser.add_argument("--complexity", nargs="*", type=Path, default=[], help="CSV de eval_complexity.py")
-    parser.add_argument("--reference", help="méthode de référence pour la comparaison appariée (défaut : la première)")
+    parser.add_argument("--reference", help="méthode de référence pour la comparaison appariée et le mCE "
+                                            "(défaut : la première)")
     parser.add_argument("--n-perm", type=int, default=10_000, help="permutations pour les p-valeurs")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -173,7 +209,7 @@ def main():
     if metrics:
         lines += section_overall(metrics, rr) + section_classes(metrics, args.out)
     if rob_rows:
-        lines += section_robustness(rob_rows, rr, args.out)
+        lines += section_robustness(rob_rows, rr, args.out, reference=args.reference or next(iter(rob)))
     if cx:
         lines += section_complexity(cx, args.out, args.n_perm)
         reference = args.reference or next(iter(cx))

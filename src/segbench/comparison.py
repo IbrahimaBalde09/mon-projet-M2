@@ -19,9 +19,9 @@ from pathlib import Path
 import numpy as np
 
 from segbench.complexity import FACTORS, correlations
-from segbench.robustness import CLEAN, relative_robustness
+from segbench.robustness import CLEAN, SCALAR_METRICS, corruption_errors, relative_robustness
 
-TEXT_COLUMNS = ("model", "condition", "room", "room_type", "corruption")
+TEXT_COLUMNS = ("model", "condition", "room", "room_type", "corruption", "confusion")
 
 
 def _to_number(key, value):
@@ -58,8 +58,12 @@ def clean_metrics(rows):
     clean = [r for r in rows if r["corruption"] == CLEAN]
     if not clean:
         return None
-    keys = [k for k in clean[0] if k in ("oa", "macc", "miou") or k.startswith("iou_")]
-    return {k: float(np.mean([r[k] for r in clean])) for k in keys}
+    keys = [k for k in clean[0] if k in SCALAR_METRICS or k.startswith(("iou_", "acc_"))]
+    return {k: float(np.mean([r[k] for r in clean])) for k in keys if r_is_number(clean, k)}
+
+
+def r_is_number(rows, key):
+    return all(isinstance(r.get(key), (int, float)) for r in rows)
 
 
 def class_names(metrics):
@@ -82,6 +86,16 @@ def robustness_summary(rows):
     if geometric:
         rr["moyenne"] = float(np.mean(geometric))
     return rr
+
+
+def corruption_error_summary(rows, reference_rows):
+    """CE et RCE par perturbation, puis mCE et RmCE (moyennes sur les perturbations géométriques)."""
+    ce = corruption_errors(rows, reference_rows)
+    geometric = [v for k, v in ce.items() if k not in NOT_IN_MEAN]
+    if geometric:
+        ce["moyenne"] = {key: float(np.nanmean([v[key] for v in geometric])) if any(
+            not math.isnan(v[key]) for v in geometric) else float("nan") for key in ("ce", "rce")}
+    return ce
 
 
 def robustness_levels(rows):

@@ -1,6 +1,6 @@
 # Segmentation de nuages de points 3D en intérieur : évaluation comparative
 
-Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (une méthode classique par forêt aléatoire, PointNet++, SpUNet/MinkUNet, Point Transformer V2 et V3) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
+Projet de M2 Data & IA. Objectif : comparer plusieurs méthodes de segmentation sémantique de nuages de points 3D (une méthode classique par forêt aléatoire, PointNet++ et Utonia en priorité ; SpUNet/MinkUNet, Point Transformer V2 et V3 ensuite) sur des scènes intérieures (S3DIS, ScanNet), avec les métriques OA, mAcc, IoU et mIoU, et étudier l'influence de la densité, du bruit et de la complexité des scènes.
 
 ## Structure
 
@@ -15,13 +15,14 @@ src/segbench/    code du projet
   datasets/s3dis.py  lecture de S3DIS brut, conversion au format Pointcept
   datasets/blocks.py découpage en blocs 1 m x 1 m (entraînement, test par grille glissante)
   models/pointnet2.py  PointNet++ (SSG) en PyTorch pur
+  models/utonia.py   Utonia (encodeur pré-entraîné figé) + tête linéaire
   models/classique.py  forêt aléatoire sur caractéristiques géométriques (sans GPU)
   stats.py         statistiques de complexité des scènes
   robustness.py    banc d'évaluation de robustesse (mêmes perturbations pour tous les modèles)
   complexity.py    lien entre mIoU par pièce et complexité (Spearman, terciles)
   comparison.py, figures.py  comparaison de plusieurs méthodes (tableaux, test apparié, figures)
   pointcept_cfg.py, pointcept_bridge.py  configurations et prédiction des modèles Pointcept
-  predictors.py    choix du modèle évalué (PointNet++ ou Pointcept)
+  predictors.py    choix du modèle évalué (classique, PointNet++, Utonia ou Pointcept)
   scan_io.py, scan_stats.py  lecture et analyse de nos scans LiDAR
 tests/           tests unitaires (pytest)
 ```
@@ -95,6 +96,10 @@ python scripts/compare_methods.py --metrics classique=outputs/classique/metrics.
 
 En attendant un serveur GPU : le notebook [notebooks/kaggle_segbench.ipynb](notebooks/kaggle_segbench.ipynb) prépare S3DIS, entraîne un modèle (avec reprise d'une session à l'autre) et l'évalue, une étape par session. Mode d'emploi : [docs/guide-kaggle.md](docs/guide-kaggle.md). L'entraînement de PointNet++ accepte `--max-hours` (arrêt propre) et `--resume` (reprise depuis `last.pth`).
 
+### Utonia
+
+[Utonia](https://github.com/Pointcept/Utonia) (Pointcept, ICML 2026) est un Point Transformer V3 pré-entraîné sans étiquettes sur des nuages de capteurs très différents. Il est évalué en « linear probing » : l'encodeur reste figé et seule une tête linéaire apprend les 13 classes (`scripts/train_utonia.py`, `--no-color` pour la version sans couleur). Le `best.pth` produit se passe aux scripts d'évaluation comme celui de PointNet++. Il faut un GPU NVIDIA : sur Kaggle, `MODELE = "utonia"` dans le notebook. Poids sous licence CC BY-NC 4.0 (usage non commercial).
+
 ### Modèles Pointcept (SpUNet, PTv2, PTv3)
 
 Ils demandent un serveur Linux avec GPU NVIDIA : installation, données, entraînement et évaluation pas à pas dans [docs/guide-serveur-gpu.md](docs/guide-serveur-gpu.md). Les scripts d'évaluation ci-dessus les acceptent avec `--config <configuration Pointcept>` et `--checkpoint <model_best.pth>`.
@@ -153,7 +158,9 @@ Pour que les modèles se transfèrent à des scanners différents, dont notre Li
 - [x] Téléchargement et préparation effective de S3DIS ([docs/donnees-s3dis.md](docs/donnees-s3dis.md))
 - [x] Implémentation de PointNet++ (modèle, blocs, entraînement, évaluation)
 - [x] Méthode classique (forêt aléatoire), entraînée et évaluée sur S3DIS sans GPU
-- [ ] Entraînement de PointNet++ sur S3DIS (GPU)
+- [x] Entraînement de PointNet++ sur S3DIS (GPU, Kaggle : 51,3 % de mIoU) et évaluation de sa robustesse
+- [x] Intégration d'Utonia (linear probing, notebook Kaggle)
+- [ ] Entraînement d'Utonia et de PointNet++ sans couleur (GPU)
 - [x] Intégration de Pointcept (configurations SpUNet, PTv2, PTv3, évaluation dans le banc)
 - [ ] Entraînement des modèles Pointcept (GPU)
 - [x] Banc d'évaluation de robustesse (évaluation, CSV, courbes)

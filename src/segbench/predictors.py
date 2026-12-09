@@ -1,16 +1,17 @@
-"""Choix du modèle à évaluer : méthode classique, notre PointNet++ ou un modèle Pointcept.
+"""Choix du modèle à évaluer : méthode classique, PointNet++, Utonia ou un modèle Pointcept.
 
 Les scripts d'évaluation (robustesse, complexité) appellent ``build_predictor`` :
 un fichier .joblib est la méthode classique (train_classique.py) ; avec
-``config``, c'est un modèle Pointcept (configuration + model_best.pth) ;
-sinon un checkpoint de train_pointnet2.py.
+``config``, c'est un modèle Pointcept (configuration + model_best.pth) ; un
+best.pth de train_utonia.py est reconnu à son contenu (Utonia) ; sinon c'est
+un checkpoint de train_pointnet2.py.
 """
 
 
 def add_model_args(parser):
     """Options communes des scripts d'évaluation pour désigner le modèle."""
     parser.add_argument("--checkpoint", required=True,
-                        help="model.joblib (classique), best.pth (PointNet++) ou model_best.pth (Pointcept)")
+                        help="model.joblib (classique), best.pth (PointNet++ ou Utonia) ou model_best.pth (Pointcept)")
     parser.add_argument("--config", default=None,
                         help="configuration Pointcept du modèle (absent : PointNet++)")
     parser.add_argument("--tta", action="store_true",
@@ -30,6 +31,11 @@ def build_predictor(args, num_classes, device):
         from segbench.pointcept_bridge import pointcept_predictor
 
         return pointcept_predictor(args.config, args.checkpoint, device, tta=args.tta)
+
+    from segbench.models.utonia import is_utonia_checkpoint, utonia_predictor
+
+    if is_utonia_checkpoint(args.checkpoint):   # tête linéaire de train_utonia.py
+        return utonia_predictor(args.checkpoint, device)
 
     from segbench.models.pointnet2 import pointnet2_predictor
 

@@ -62,6 +62,19 @@ La sortie contient :
 
 Télécharge-les et range-les dans `outputs/` sur ton PC, pour le mémoire. `outputs/` n'est pas versionné.
 
+## Utonia
+
+Réglages : `MODELE = "utonia"`, `ETAPE = "entrainement"`, `COULEUR = True` (puis `False` pour la version sans couleur). `ENCODEUR_UTONIA` choisit la taille de l'encodeur : `"utonia"` (base, par défaut), `"utonia_small"` ou `"utonia_tiny"` si la mémoire du GPU manque.
+
+- *Add Input* : `s3dis-prepare` seulement.
+- GPU et **Internet activés** (code d'Utonia sur GitHub, poids sur Hugging Face), puis **Save & Run All (Commit)**.
+
+L'encodeur pré-entraîné reste figé : on n'entraîne qu'une tête linéaire, comme dans l'article (« linear probing »). La session passe une fois chaque pièce dans l'encodeur, entraîne la tête en quelques minutes, puis l'évalue sur toute l'Area 5. Elle tient en une session, sans reprise. La sortie contient `resultats/utonia-couleur/best.pth` (la tête, quelques Mo) : on l'ajoute au jeu de données `segbench-resultats` (*New Version*), puis l'étape `evaluation` se lance comme pour PointNet++.
+
+Si la mémoire du GPU déborde (« CUDA out of memory »), passer à `"utonia_small"`, ou baisser `--max-voxels` dans la cellule d'entraînement.
+
+**Pas encore testé sur un vrai GPU** : le code est vérifié avec un faux encodeur. Au premier lancement, copie le message d'erreur s'il y en a un.
+
 ## Les autres modèles
 
 Même démarche avec `MODELE = "spunet"`, `"ptv2"` ou `"ptv3"`, et `COULEUR = False` pour les versions sans couleur. La cellule 4 installe Pointcept et ses dépendances (10 à 20 minutes au premier lancement de chaque session). Elle génère aussi les configurations du banc : 300 époques au lieu de 3000, lot de 4, sans FlashAttention.
@@ -76,11 +89,12 @@ Les scores seront plus bas que ceux publiés : entraînement plus court, pas de 
 |---|---|---|
 | Préparation de S3DIS | non | 30 à 60 min |
 | PointNet++ : entraînement (32 époques) | oui | 3 à 6 h |
+| Utonia : tête linéaire (encodeur figé) | oui | 1 à 3 h (à confirmer) |
 | Évaluation d'un modèle (19 conditions) | oui | 1 à 4 h |
 | SpUNet : entraînement (300 époques) | oui | une session |
 | PTv2, PTv3 : entraînement (300 époques) | oui | une à deux sessions |
 
-Ces durées sont des estimations, à corriger après les premières sessions. Le journal indique le temps de chaque époque. Ordre conseillé : **PointNet++** (premiers vrais résultats), puis **SpUNet**, puis **PTv3**, puis **PTv2**, puis les versions sans couleur.
+Ces durées sont des estimations, à corriger après les premières sessions. Le journal indique le temps de chaque époque. Ordre retenu avec l'encadrante : **PointNet++** et **Utonia**, avec et sans couleur. SpUNet, PTv3 et PTv2 viendront ensuite si le temps le permet.
 
 ## Essai sur PC
 

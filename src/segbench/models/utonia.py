@@ -29,6 +29,7 @@ version pour le PyTorch installé (Kaggle) : ``install_scatter_shim`` le
 remplace alors par ``torch.segment_reduce``, qui fait le même calcul.
 """
 
+import os
 import sys
 import types
 
@@ -83,6 +84,10 @@ def load_encoder(name="utonia", device="cuda", patch_size=1024):
     if name not in ENCODERS:
         raise ValueError(f"encodeur inconnu : {name} (choix : {', '.join(ENCODERS)})")
     install_scatter_shim()
+    # Sur Kaggle, cumm et spconv se croient installés en mode développement et tentent de se
+    # recompiler à l'import (échec : en-têtes absents). On force les versions déjà compilées.
+    os.environ.setdefault("CUMM_DISABLE_JIT", "1")
+    os.environ.setdefault("SPCONV_DISABLE_JIT", "1")
     import utonia
 
     ckpt = utonia.load(name, repo_id=REPO_ID, ckpt_only=True)

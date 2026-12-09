@@ -52,9 +52,13 @@ def room_metrics(pred, target, num_classes, ignore_index=-1):
     cm = confusion_matrix(pred, target, num_classes, ignore_index)
     m = metrics_from_confusion(cm)
     present = cm.sum(axis=1) > 0
+    def on_present(x):
+        return float(np.nanmean(x[present])) if present.any() else float("nan")
+
     return {"oa": float(m["oa"]), "macc": float(m["macc"]),
-            "miou": float(np.nanmean(m["iou"][present])) if present.any() else float("nan"),
-            "miou_toutes": float(m["miou"])}
+            "miou": on_present(m["iou"]), "miou_toutes": float(m["miou"]),
+            "mprec": on_present(m["precision"]), "mf1": on_present(m["f1"]),
+            "fwiou": float(m["fwiou"]), "kappa": float(m["kappa"])}
 
 
 def add_derived(stats):

@@ -54,7 +54,7 @@ Le principe : **une phase = un livrable vérifiable**. On ne passe à la suite q
 
 ### Phase 2 — Rigueur statistique *(11 janvier → 31 janvier)*
 - [ ] Toutes les perturbations, aux 5 niveaux, avec **3 graines** (au lieu de 1 graine et 3 niveaux)
-- [ ] Intervalles de confiance par bootstrap sur les pièces ; tests appariés entre méthodes
+- [x] Intervalles de confiance par bootstrap sur les pièces ; tests appariés entre méthodes (`compare_methods.py`)
 - [ ] Analyse croisée complexité × perturbation × méthode
 - [ ] Figures définitives (style unique, lisibles en noir et blanc)
 

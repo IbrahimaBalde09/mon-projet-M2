@@ -44,7 +44,7 @@ Chaque méthode est évaluée **avec et sans couleur**.
 Le principe : **une phase = un livrable vérifiable**. On ne passe à la suite que si le critère de sortie est atteint ; sinon on réduit le périmètre, sans repousser la date.
 
 ### Phase 1 — Toutes les méthodes sur S3DIS *(9 décembre → 10 janvier)*
-- [ ] Utonia avec couleur, puis sans couleur : entraînement, robustesse, complexité
+- [x] Utonia avec couleur, puis sans couleur : entraînement, robustesse, complexité (choix de l’époque sur validation)
 - [x] PointNet++ sans couleur : entraînement, robustesse, complexité
 - [ ] PTv3 pré-entraîné : calcul des normales, intégration, évaluation
 - [ ] Tableau d'ensemble : 4 méthodes × 2 variantes de couleur

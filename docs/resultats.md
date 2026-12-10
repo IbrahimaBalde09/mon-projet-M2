@@ -9,16 +9,16 @@ Tous les résultats portent sur **S3DIS, Area 5** (68 pièces, 78,6 millions de 
 | Classique (forêt aléatoire) | caractéristiques géométriques | 77,0 | 54,0 | 41,7 | **86,0** | 107,6 | CPU, 10 min d'entraînement |
 | Classique sans couleur | caractéristiques géométriques | 74,9 | 54,9 | 40,0 | | | CPU |
 | PointNet++ | MLP sur points, appris de zéro | 82,5 | 60,5 | 51,3 | 77,5 | 100 (réf.) | GPU T4, 3 h 17 |
-| **Utonia** | Transformer pré-entraîné (auto-supervisé), figé + tête linéaire | **91,2** | **81,6** | **73,3** | 78,8 | **68,3** | GPU T4, 24 min |
+| **Utonia** | Transformer pré-entraîné (auto-supervisé), figé + tête linéaire | **90,6** | **80,4** | **71,5** | 74,8 | **75,4** | GPU T4, 1 h 47 avec l'évaluation |
 | Utonia sans couleur | idem, entraîné sans couleur | 88,9 | 78,5 | 67,5 | 71,3 | 84,3 | GPU T4, 1 h 52 avec l'évaluation |
 | PointNet++ sans couleur | idem, entraîné sans couleur | 79,0 | 62,1 | 48,1 | 77,0 | 104,7 | GPU T4, 7 h 44 avec l'évaluation |
 | PTv3 pré-entraîné sur S3DIS | Transformer supervisé (poids officiels) | en cours (PR #25) | | | | | GPU |
 
 *En %. mRR : taux de résilience moyen (mIoU perturbée ÷ mIoU propre), sur les 5 perturbations géométriques. mCE : erreur de corruption moyenne relative à PointNet++ (100 %) ; moins de 100 % = moins d'erreurs que PointNet++ sous perturbation. Définitions dans `segbench/metrics.py` et `segbench/robustness.py`.*
 
-Autres métriques (FWIoU / mPrec / mF1 / κ) : Utonia 84,8 / 81,3 / 81,1 / 89,3 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8. Pour la méthode classique et PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée : elles seront ajoutées à la réévaluation (en cours pour la méthode classique).
+Autres métriques (FWIoU / mPrec / mF1 / κ) : Utonia 84,1 / 80,9 / 79,9 / 88,6 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8. Pour la méthode classique et PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée : elles seront ajoutées à la réévaluation (en cours pour la méthode classique).
 
-Pour situer : PointNet (2017) publie 41,1 % de mIoU sur l'Area 5, PointNet++ autour de 53 %, Point Transformer V2 71,6 % et V3 73,4 %. **Utonia, encodeur figé et une seule couche linéaire entraînée, atteint le niveau de PTv3 entraîné entièrement sur S3DIS.**
+Pour situer : PointNet (2017) publie 41,1 % de mIoU sur l'Area 5, PointNet++ autour de 53 %, Point Transformer V2 71,6 % et V3 73,4 %. **Utonia, encodeur figé et une seule couche linéaire entraînée, s'approche à 2 points de PTv3 entraîné entièrement sur S3DIS.**
 
 ## Méthode classique
 
@@ -58,32 +58,37 @@ Entraînement sur Kaggle (GPU T4) : 32 époques, 3 h 17, blocs de 1 m × 1 m à 
 
 ## Utonia
 
-Utonia (Pointcept, 2026) est un encodeur Point Transformer V3 pré-entraîné **sans étiquettes** sur un grand ensemble de nuages de points variés. On le garde **figé** : seule une couche linéaire (BatchNorm + Linear, 1 386 → 13) est entraînée sur ses caractéristiques (« linear probing », `scripts/train_utonia.py`). Réglages : échelle 0,5 (recommandée pour l'intérieur), 8 000 points tirés par pièce d'entraînement, 30 époques. Durée totale sur Kaggle : 24 minutes.
+Utonia (Pointcept, 2026) est un encodeur Point Transformer V3 pré-entraîné **sans étiquettes** sur un grand ensemble de nuages de points variés. On le garde **figé** : seule une couche linéaire (BatchNorm + Linear, 1 386 → 13) est entraînée sur ses caractéristiques (« linear probing », `scripts/train_utonia.py`). Réglages : échelle 0,5 (recommandée pour l'intérieur), 8 000 points tirés par pièce d'entraînement, 30 époques. 10 % des pièces d'entraînement (20 pièces) sont mises de côté pour choisir la meilleure époque : **le test n'intervient dans aucun choix**.
 
-**OA 91,2, mAcc 81,6, mIoU 73,3** (73,4 dans le script d'entraînement ; écart négligeable entre les deux passes d'évaluation).
+**OA 90,6, mAcc 80,4, mIoU 71,5** (FWIoU 84,1, mF1 79,9, κ 88,6). Époque retenue : la 7e.
 
 | Classe | Classique | PointNet++ | Utonia |
 |---|---|---|---|
-| ceiling | 88,0 | 88,5 | **93,4** |
-| floor | 96,9 | 97,3 | **97,5** |
-| wall | 70,2 | 75,3 | **85,9** |
+| ceiling | 88,0 | 88,5 | **92,9** |
+| floor | 96,9 | 97,3 | **97,8** |
+| wall | 70,2 | 75,3 | **85,5** |
 | beam | 0,0 | 0,0 | 0,7 |
-| column | 20,6 | 1,3 | **45,5** |
-| window | 27,1 | 54,7 | **70,1** |
-| door | 22,4 | 22,6 | **85,7** |
-| table | 56,7 | 68,5 | **81,5** |
-| chair | 48,9 | 74,7 | **91,1** |
-| sofa | 12,7 | 29,5 | **79,9** |
-| bookcase | 46,6 | 58,3 | **78,1** |
-| board | 21,7 | 53,4 | **83,4** |
-| clutter | 30,6 | 42,9 | **60,5** |
+| column | 20,6 | 1,3 | **47,3** |
+| window | 27,1 | 54,7 | **67,4** |
+| door | 22,4 | 22,6 | **80,9** |
+| table | 56,7 | 68,5 | **80,1** |
+| chair | 48,9 | 74,7 | **91,0** |
+| sofa | 12,7 | 29,5 | **69,1** |
+| bookcase | 46,6 | 58,3 | **77,7** |
+| board | 21,7 | 53,4 | **80,8** |
+| clutter | 30,6 | 42,9 | **58,0** |
 
 ![IoU par classe](figures/comparaison_iou_par_classe.png)
 
 **Lecture.**
-- Utonia est le meilleur sur **toutes** les classes. Les plus gros gains sont sur les classes que le contexte local ne suffit pas à reconnaître : porte (+63 points sur PointNet++), canapé (+50), colonne (+44), tableau (+30).
-- Un pré-entraînement auto-supervisé à grande échelle rend les caractéristiques presque **linéairement séparables** : une seule couche suffit pour dépasser PointNet++ de 22 points.
-- **Réserve de protocole.** Ce premier entraînement a choisi la meilleure époque d'après un échantillon de pièces de l'Area 5, donc du test. La tête retenue est celle de l'**époque 1** : la mIoU de cet échantillon baisse ensuite (74,2 % à l'époque 1, entre 72,0 et 72,6 % de l'époque 7 à 30), signe que la tête se spécialise sur les Areas d'entraînement. L'avantage tiré du test est donc de l'ordre de 1 à 2 points au plus. Le chiffre définitif viendra d'un ré-entraînement qui choisit l'époque sur des pièces de validation (en cours sur Kaggle). Indice rassurant : avec ce protocole, la version sans couleur a aussi retenu l'époque 1 (mIoU de validation 74,8 %, puis entre 73,2 et 74,5 %). La tête linéaire atteint son meilleur niveau dès la première passe : l'époque 1 n'était donc pas un choix dicté par le test.
+- Utonia est le meilleur sur **toutes** les classes. Les plus gros gains sont sur les classes que le contexte local ne suffit pas à reconnaître : porte (+58 points sur PointNet++), colonne (+46), canapé (+40), tableau (+27).
+- Un pré-entraînement auto-supervisé à grande échelle rend les caractéristiques presque **linéairement séparables** : une seule couche suffit pour dépasser PointNet++ de 20 points.
+
+### Point de méthode : choisir l'époque sur la validation, pas sur le test
+
+Un premier entraînement choisissait l'époque d'après un échantillon de pièces de l'Area 5, donc du test. Il retenait l'époque 1 et annonçait **73,3 %**. Avec une validation séparée, le choix se porte sur l'époque 7 et la mIoU de test est **71,5 %** : **le choix sur le test gonflait le score de 1,8 point.** C'est l'ordre de grandeur de l'écart entre deux méthodes récentes : ce biais suffirait à inverser un classement. Les résultats du premier entraînement sont archivés dans `outputs/kaggle/utonia-couleur-v1-choix-sur-test/` ; seul le second est utilisé dans ce document.
+
+Ce changement a un effet inattendu sur la **robustesse** : la tête de l'époque 7 est plus fragile que celle de l'époque 1 (bruit σ = 2 cm : 16,7 % contre 23,5 % ; voxels de 8 cm : 45,0 contre 57,5 ; couleur retirée : 62,6 contre 67,1). En s'entraînant plus longtemps, la tête se spécialise sur les nuages propres. Le meilleur modèle sur données propres n'est donc pas le plus robuste : **choisir l'époque selon un critère de robustesse** (par exemple sur des pièces de validation perturbées) est une piste à explorer.
 
 ## Complexité des scènes
 
@@ -143,94 +148,108 @@ Commande : `python scripts/eval_robustness.py --data data/processed/s3dis --chec
 
 **Question pour la suite :** les réseaux de neurones, qui apprennent leurs propres caractéristiques, sont-ils plus robustes au bruit que ces caractéristiques géométriques faites à la main ? En sens inverse, souffrent-ils davantage d'une baisse de densité ? C'est ce que la comparaison avec PointNet++ et PTv3 dira.
 
-## Comparaison des trois méthodes
+## Comparaison des méthodes
 
 Rapport complet produit par :
 
 ```
 python scripts/compare_methods.py \
-    --robustness outputs/robustesse/classique.csv outputs/kaggle/evaluation/robustesse/pointnet2-couleur.csv \
-                 outputs/kaggle/evaluation/robustesse/utonia-couleur.csv \
-    --complexity outputs/complexite/classique.csv outputs/kaggle/evaluation/complexite/pointnet2-couleur.csv \
-                 outputs/kaggle/evaluation/complexite/utonia-couleur.csv \
+    --robustness outputs/robustesse/classique.csv \
+                 outputs/kaggle/evaluation/robustesse/{pointnet2,utonia}-{couleur,sans-couleur}.csv \
+    --complexity outputs/complexite/classique.csv outputs/complexite/classique_sans_couleur.csv \
+                 outputs/kaggle/evaluation/complexite/{pointnet2,utonia}-{couleur,sans-couleur}.csv \
     --reference pointnet2-couleur --out outputs/comparaison
 ```
 
 ### Robustesse
 
-![Robustesse des trois méthodes](figures/comparaison_robustesse.png)
+![Robustesse des cinq variantes](figures/comparaison_robustesse_couleur.png)
 
-| Perturbation | Classique | PointNet++ | Utonia |
-|---|---|---|---|
-| Densité, tirage aléatoire | **100,6** | 97,2 | 98,2 |
-| Densité, voxels | **95,8** | 65,1 | 67,0 |
-| Bruit gaussien | 56,3 | **59,1** | 45,2 |
-| Points aberrants | 77,8 | 66,8 | **84,0** |
-| Occlusions | 99,5 | 99,4 | **99,8** |
-| **mRR** (moyenne géométrique) | **86,0** | 77,5 | 78,8 |
-| Couleur retirée au test | 85,5 | 35,8 | **91,6** |
+Robustesse relative (mIoU perturbée ÷ mIoU propre, niveaux 1, 3 et 5, en %) :
 
-*Robustesse relative en % (mIoU perturbée ÷ mIoU propre, niveaux 1, 3 et 5).*
+| Perturbation | Classique | PointNet++ | PointNet++ sans couleur | Utonia | Utonia sans couleur |
+|---|---|---|---|---|---|
+| Densité, tirage aléatoire | **100,6** | 97,2 | 96,9 | 94,5 | 91,2 |
+| Densité, voxels | **95,8** | 65,1 | 66,4 | 60,1 | 51,6 |
+| Bruit gaussien | 56,3 | **59,1** | 49,5 | 41,7 | 34,5 |
+| Points aberrants | 77,8 | 66,8 | 73,3 | 77,6 | **78,8** |
+| Occlusions | 99,5 | 99,4 | 98,8 | 100,0 | **100,6** |
+| **mRR** | **86,0** | 77,5 | 77,0 | 74,8 | 71,3 |
+| Couleur retirée au test | 85,5 | 35,8 | 99,9 | 87,5 | **100,0** |
 
-Erreur de corruption, relative à PointNet++ (CE ; moins de 100 % = moins d'erreurs que PointNet++) :
+Erreur de corruption relative à PointNet++ (CE, en % ; moins de 100 = moins d'erreurs que PointNet++) :
 
-| Perturbation | Classique | Utonia |
-|---|---|---|
-| Densité, tirage aléatoire | 115,8 | **55,8** |
-| Densité, voxels | 90,1 | **76,4** |
-| Bruit gaussien | 109,8 | **96,0** |
-| Points aberrants | 102,7 | **58,5** |
-| Occlusions | 119,4 | **54,7** |
-| **mCE** | 107,6 | **68,3** |
-| Couleur retirée | 78,7 | **40,2** |
+| Perturbation | Classique | PointNet++ sans couleur | Utonia | Utonia sans couleur |
+|---|---|---|---|---|
+| **mCE** | 107,6 | 104,7 | **75,4** | 84,3 |
+| Couleur retirée | 78,7 | 63,6 | 45,8 | **39,7** |
+
+mIoU sous les perturbations les plus révélatrices (%) :
+
+| Condition | Classique | PointNet++ | PointNet++ sans couleur | Utonia | Utonia sans couleur |
+|---|---|---|---|---|---|
+| Propre | 41,7 | 51,3 | 48,1 | **71,5** | 67,5 |
+| Bruit σ = 0,5 cm | 39,8 | 49,9 | 40,6 | **70,1** | 64,0 |
+| Bruit σ = 2 cm | 23,1 | **25,8** | 18,2 | 16,7 | 5,1 |
+| Bruit σ = 5 cm | 7,6 | **15,4** | 12,6 | 2,8 | 0,9 |
+| Voxels de 8 cm | 42,1 | 30,7 | 30,6 | **45,0** | 30,6 |
+| Voxels de 16 cm | **36,2** | 18,5 | 16,9 | 12,8 | 6,2 |
+| +20 % de points aberrants | 27,3 | 22,3 | 26,8 | 43,8 | **49,6** |
+| Couleur retirée | 35,7 | 18,3 | 48,1 | 62,6 | **67,6** |
 
 **Lecture.**
-- **En valeur absolue, Utonia domine** presque partout : son mCE (68 %) dit qu'il fait 32 % d'erreurs de moins que PointNet++ sous perturbation. Avec 20 % de points aberrants, il garde encore 50,7 % de mIoU, presque autant que PointNet++ sans aucune perturbation.
-- **La couleur.** Retirer la couleur au test fait chuter PointNet++ de 51,3 à 18,3 %, mais Utonia seulement de 73,3 à 67,1 %. Le pré-entraînement a appris une géométrie qui se suffit presque à elle-même. C'est un argument fort pour les LiDAR sans couleur (hypothèse H2 de la [feuille de route](feuille-de-route.md)).
-- **Le point faible d'Utonia est le bruit fort et la très basse densité.** Avec σ = 2 cm, il tombe à 23,5 % (comme les deux autres) ; avec σ = 5 cm, à 3,5 %, le plus bas des trois. Avec des voxels de 16 cm, 17,0 %. Les réseaux décrochent quand la perturbation atteint l'échelle de leur grille d'entrée (2 cm pour Utonia à l'échelle 0,5, voxels de 5 cm pour la méthode classique, qui résiste mieux à la décimation). C'est une **hypothèse à tester** : refaire l'évaluation avec une grille plus grossière, ou avec un débruitage préalable.
-- **La robustesse relative (mRR) ne suffit pas pour classer les méthodes** : la méthode classique a le meilleur mRR parce qu'elle part de bas et a peu à perdre. Il faut lire mRR et mCE ensemble, comme le font ModelNet-C et Robo3D.
+- **En valeur absolue, Utonia domine** dans les conditions réalistes : son mCE (75 %) dit qu'il fait un quart d'erreurs de moins que PointNet++ sous perturbation. Avec 20 % de points aberrants, il garde encore 44 à 50 % de mIoU.
+- **La couleur.** Retirée au test, elle fait chuter PointNet++ de 51,3 à 18,3 %, mais Utonia seulement de 71,5 à 62,6 %. Le pré-entraînement a appris une géométrie qui se suffit presque à elle-même (hypothèse H2 de la [feuille de route](feuille-de-route.md)).
+- **Le point faible d'Utonia est le bruit et la très basse densité.** Dès σ = 2 cm, il tombe sous PointNet++ (16,7 %), et à σ = 5 cm, il est le pire des cinq (2,8 %). Les réseaux décrochent quand la perturbation atteint l'échelle de leur grille d'entrée (2 cm pour Utonia à l'échelle 0,5 ; la méthode classique, avec ses voxels de 5 cm, résiste mieux à la décimation). C'est une **hypothèse à tester** : refaire l'évaluation avec une grille plus grossière, ou avec un débruitage préalable.
+- **Le mRR seul ne permet pas de classer les méthodes** : la méthode classique a le meilleur mRR parce qu'elle part de bas et a peu à perdre. Il faut lire mRR et mCE ensemble, comme le font ModelNet-C et Robo3D.
 
-### Complexité et comparaison par pièce
-
-![Corrélations avec la complexité](figures/comparaison_complexite.png)
-
-| Facteur (ρ de Spearman avec la mIoU par pièce) | Classique | PointNet++ | Utonia |
-|---|---|---|---|
-| nombre d'objets | −0,36 * | −0,29 * | −0,38 * |
-| nombre de classes | −0,48 * | −0,32 * | −0,21 |
-| entropie des classes | −0,41 * | −0,23 | −0,21 |
-| surface | −0,35 * | −0,20 | −0,33 * |
-
-*\* : p < 0,05 (test de permutation).*
-
-Pièce par pièce, **Utonia bat la méthode classique dans les 68 pièces** (gain moyen +28,0 points, test du signe p < 0,001), et PointNet++ la bat dans 57 pièces sur 68 (+7,4 points). Le gain d'Utonia est d'autant plus grand que la pièce contient de classes différentes (ρ = +0,42, p < 0,001) : **le pré-entraînement aide surtout dans les scènes variées**, celles où la méthode classique souffrait le plus. Le nombre d'objets reste en revanche un facteur de difficulté pour les trois méthodes (ρ ≈ −0,3 à −0,4).
-
-![Gain d'Utonia par pièce](figures/apparie_utonia.png)
-
-### Sans couleur : PointNet++ et Utonia entraînés sans couleur
+### Sans couleur
 
 Pour un LiDAR qui ne capte pas la couleur, chaque méthode a aussi été entraînée et testée sur les seules coordonnées.
-
-![Robustesse des cinq variantes](figures/comparaison_robustesse_couleur.png)
 
 | Méthode | mIoU avec couleur | mIoU sans couleur (entraîné sans) | mIoU couleur retirée au test | Écart dû à la couleur |
 |---|---|---|---|---|
 | Classique | 41,7 | 40,0 | 35,7 | −1,7 |
 | PointNet++ | 51,3 | 48,1 | 18,3 | −3,2 |
-| Utonia | 73,3 | **67,5** | **67,1** | −5,8 |
-
-Gain moyen par pièce sur PointNet++ avec couleur (IC 95 % par bootstrap) : Utonia sans couleur **+15,5 [13,3 ; 17,7]**, gagnant dans 67 pièces sur 68 ; PointNet++ sans couleur −0,3 [−1,5 ; 1,0], non significatif.
+| Utonia | 71,5 | **67,5** | 62,6 | −4,0 |
 
 **Lecture.**
-- **Sans couleur, Utonia reste de loin le meilleur** : 67,5 % de mIoU, 19 points de plus que PointNet++ sans couleur et 27 de plus que la méthode classique sans couleur. L'hypothèse H1 tient aussi sans couleur.
-- **Utonia n'a pas besoin d'être ré-entraîné sans couleur** : le modèle prévu pour la couleur, testé sans couleur, fait presque aussi bien (67,1 contre 67,5). PointNet++, lui, doit l'être (18,3 contre 48,1). Pour la suite (LiDAR réel), un seul modèle Utonia suffit.
-- **La couleur coûte plus cher à Utonia** (−5,8 points) qu'aux autres. Elle sert surtout pour le tableau (83,4 → 48,9), la porte (85,7 → 69,8) et le mur : des objets plats posés sur un mur, que la géométrie seule distingue mal. La fenêtre, au contraire, ne perd rien.
-- **Sans couleur, le bruit devient critique pour Utonia** : σ = 2 cm le fait tomber à 5,1 % (contre 23,5 % avec couleur), et des voxels de 8 cm à 30,6 % (contre 57,5 %). Avec couleur, la couleur, intacte, compensait une partie de la géométrie abîmée ; sans elle, rien ne compense. Pour un LiDAR réel, plus bruité que les scans de S3DIS, c'est le risque principal : un **débruitage** ou un **sous-échantillonnage** adapté avant Utonia est à tester (piste de contribution).
-- **PointNet++ sans couleur est le plus stable** face aux points aberrants (73,3 % de robustesse relative contre 66,8 % avec couleur), mais son mCE (104,7) reste au niveau de PointNet++ avec couleur.
+- **Sans couleur, Utonia reste de loin le meilleur** : 67,5 %, 19 points de plus que PointNet++ sans couleur et 27 de plus que la méthode classique sans couleur. L'hypothèse H1 tient aussi sans couleur.
+- **Pour un capteur sans couleur, il vaut mieux entraîner sans couleur**, pour toutes les méthodes : +4,9 points pour Utonia (67,5 contre 62,6), +29,8 pour PointNet++ (48,1 contre 18,3).
+- **La couleur aide surtout pour les objets plats posés sur un mur** : tableau (80,8 → 48,9), porte (80,9 → 69,8). La fenêtre, le canapé et la table ne perdent rien sans couleur.
+- **Sans couleur, le bruit devient critique** : σ = 2 cm fait tomber Utonia à 5,1 %. Pour un LiDAR réel, plus bruité que S3DIS, c'est le risque principal : un **débruitage** avant Utonia est une piste de contribution.
+
+### Complexité et comparaison par pièce
+
+![Corrélations avec la complexité](figures/comparaison_complexite.png)
+
+| Facteur (ρ de Spearman avec la mIoU par pièce) | Classique | PointNet++ | Utonia | Utonia sans couleur |
+|---|---|---|---|---|
+| nombre d'objets | −0,36 * | −0,29 * | −0,23 | −0,23 |
+| nombre de classes | −0,48 * | −0,32 * | −0,00 | 0,00 |
+| surface | −0,35 * | −0,20 | −0,38 * | −0,39 * |
+
+*\* : p < 0,05 (test de permutation).*
+
+Gain moyen par pièce sur PointNet++ avec couleur, avec l'IC à 95 % par bootstrap sur les 68 pièces :
+
+| Méthode | Gain moyen | IC 95 % | Pièces gagnées / perdues |
+|---|---|---|---|
+| Classique | −7,4 | [−8,9 ; −5,8] | 11 / 57 |
+| PointNet++ sans couleur | −0,3 | [−1,5 ; 1,0] | 33 / 35 |
+| **Utonia** | **+18,9** | **[17,0 ; 20,8]** | 67 / 1 |
+| Utonia sans couleur | +15,5 | [13,3 ; 17,7] | 67 / 1 |
+
+**Lecture.**
+- **Utonia gagne dans 67 pièces sur 68**, avec ou sans couleur, et aucun intervalle ne frôle 0.
+- **Le pré-entraînement efface l'effet de la diversité des pièces** : la mIoU de la méthode classique et de PointNet++ baisse quand la pièce contient plus de classes (ρ = −0,48 et −0,32), celle d'Utonia n'en dépend plus (ρ = 0,00). Son gain est donc le plus grand dans les scènes variées (ρ entre gain et nombre de classes : +0,46, p < 0,001).
+- Il reste sensible à la **taille** de la pièce (ρ = −0,38). Hypothèse à vérifier : les grandes pièces sont découpées en tuiles, et une tuile ne voit qu’une partie de la scène.
+
+![Gain d'Utonia par pièce](figures/apparie_utonia.png)
 
 ### À faire
 
-- Utonia avec couleur, choix de l'époque sur validation (en cours sur Kaggle).
 - PTv3 pré-entraîné (PR #25).
 - Utonia derrière un débruitage ou un sous-échantillonnage, pour réduire sa sensibilité au bruit.
-- Réévaluer la méthode classique et PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines pour les intervalles de confiance (phase 2).
+- Choix de l'époque d'Utonia sur un critère de robustesse.
+- Réévaluer la méthode classique et PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines (phase 2).

@@ -136,13 +136,32 @@ def paired_rooms(reference, other, target="miou"):
     return out
 
 
+def bootstrap_ci(values, n_boot=10_000, level=0.95, seed=0, stat=np.mean):
+    """Intervalle de confiance percentile de ``stat`` par bootstrap (rééchantillonnage avec remise).
+
+    Ici, les unités rééchantillonnées sont les pièces : l'intervalle dit à quel
+    point le résultat dépend des pièces qui composent le jeu de test.
+    """
+    values = np.asarray(values, dtype=np.float64)
+    if values.size == 0:
+        return float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, values.size, size=(n_boot, values.size))
+    stats = stat(values[idx], axis=1)
+    alpha = (1 - level) / 2
+    return float(np.quantile(stats, alpha)), float(np.quantile(stats, 1 - alpha))
+
+
 def paired_summary(pairs, n_perm=10_000, seed=0):
-    """Gain moyen et médian, pièces gagnées / perdues, test du signe, lien gain–complexité."""
+    """Gain moyen (et son IC à 95 % par bootstrap sur les pièces), gain médian,
+    pièces gagnées / perdues, test du signe, lien gain–complexité."""
     gains = np.array([p["gain"] for p in pairs], dtype=np.float64)
     wins, losses = int(np.sum(gains > 0)), int(np.sum(gains < 0))
+    low, high = bootstrap_ci(gains, seed=seed)
     return {
         "n": len(pairs),
         "gain_moyen": float(gains.mean()) if len(gains) else float("nan"),
+        "ic95": (low, high),
         "gain_median": float(np.median(gains)) if len(gains) else float("nan"),
         "gagnees": wins,
         "perdues": losses,

@@ -109,7 +109,7 @@ def test_compare_methods_script(tmp_path):
     for heading in ("## Tableau d'ensemble", "## IoU par classe", "## Robustesse", "## Complexité des scènes",
                     "## Comparaison appariée par pièce", "### b contre a"):
         assert heading in report
-    assert "| b | 8 | 5,0 | 5,0 | 8 / 0 | 0,008 |" in report
+    assert "| b | 8 | 5,0 | [5,0 ; 5,0] | 5,0 | 8 / 0 | 0,008 |" in report
     assert "### Erreur de corruption (mCE, RmCE)" in report and "**mCE / RmCE**" in report
     assert "| Méthode | OA | mAcc | mIoU | mRR |" in report
     for png in ("iou_par_classe", "robustesse_courbes", "robustesse_relative", "complexite_rho", "apparie_b"):
@@ -117,3 +117,14 @@ def test_compare_methods_script(tmp_path):
 
     rows = read_csv(tmp_path / "rob.csv")
     assert isinstance(rows[0]["severity"], int) and isinstance(rows[0]["miou"], float)
+
+
+def test_bootstrap_ci():
+    from segbench.comparison import bootstrap_ci
+
+    rng = np.random.default_rng(1)
+    x = rng.normal(2.0, 1.0, size=400)
+    low, high = bootstrap_ci(x, n_boot=2000)
+    assert low < x.mean() < high
+    assert high - low == pytest.approx(2 * 1.96 / np.sqrt(400), rel=0.2)
+    assert bootstrap_ci([3.0, 3.0, 3.0]) == (3.0, 3.0)

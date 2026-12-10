@@ -164,7 +164,8 @@ def section_paired(cx, reference, out, n_perm):
         if not pairs:
             continue
         s = paired_summary(pairs, n_perm=n_perm)
-        summary_rows.append([m, s["n"], fmt(s["gain_moyen"]), fmt(s["gain_median"]),
+        summary_rows.append([m, s["n"], fmt(s["gain_moyen"]), f"[{fmt(s['ic95'][0])} ; {fmt(s['ic95'][1])}]",
+                             fmt(s["gain_median"]),
                              f"{s['gagnees']} / {s['perdues']}", fmt_p(s["p_signe"])])
         name = f"apparie_{slug(m)}.png"
         figures.paired_scatter(pairs, reference, m, out / name)
@@ -176,8 +177,10 @@ def section_paired(cx, reference, out, n_perm):
                    markdown_table(["Facteur", "ρ", "p"], corr_rows), "", f"![{m} contre {reference}]({name})", ""]
     if not summary_rows:
         return []
-    lines += [markdown_table(["Méthode", "Pièces", "Gain moyen", "Gain médian", "Gagnées / perdues", "p (signe)"],
-                             summary_rows), ""]
+    lines += [markdown_table(["Méthode", "Pièces", "Gain moyen", "IC 95 %", "Gain médian", "Gagnées / perdues",
+                              "p (signe)"], summary_rows), "",
+              "*IC 95 % : intervalle de confiance du gain moyen, par bootstrap sur les pièces (10 000 tirages). "
+              "S'il ne contient pas 0, le gain ne tient pas au choix de quelques pièces.*", ""]
     return lines + detail
 
 

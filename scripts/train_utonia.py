@@ -10,8 +10,10 @@ Déroulement :
      les caractéristiques de --points-per-room points tirés au hasard (en
      mémoire, en float16) ;
   2. la tête linéaire s'entraîne sur ces caractéristiques (--epochs passes,
-     quelques secondes chacune) ; à chaque époque, une mIoU approchée sur un
-     échantillon des pièces de test sert à garder la meilleure tête ;
+     quelques secondes chacune). À chaque époque, la mIoU sur des pièces de
+     validation (--val-fraction des pièces d'entraînement, mises de côté)
+     choisit la meilleure tête. Les pièces de test ne servent jamais à ce
+     choix : leur mIoU, affichée à titre indicatif, reste non biaisée ;
   3. évaluation finale sur tous les points des pièces de test.
 
 Sorties dans --out : config.json, log.csv, best.pth (la tête et le nom de
@@ -100,6 +102,8 @@ def main():
                         help="cellules par passage dans l'encodeur (réduire si la mémoire GPU manque)")
     parser.add_argument("--points-per-room", type=int, default=8000,
                         help="points d'entraînement gardés par pièce")
+    parser.add_argument("--val-fraction", type=float, default=0.1,
+                        help="part des pièces d'entraînement gardée pour choisir la meilleure époque")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=4096)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -118,9 +122,13 @@ def main():
     rooms = sorted(d for d in args.data.glob("Area_*/*") if (d / "segment.npy").exists())
     train_rooms = [d for d in rooms if d.parent.name != args.test_area][: args.max_train_rooms]
     test_rooms = [d for d in rooms if d.parent.name == args.test_area][: args.max_test_rooms]
-    if not train_rooms or not test_rooms:
+    if len(train_rooms) < 2 or not test_rooms:
         parser.error(f"pièces d'entraînement : {len(train_rooms)}, de test : {len(test_rooms)} (vérifier --data)")
-    print(f"{len(train_rooms)} pièces d'entraînement, {len(test_rooms)} de test ({args.test_area}), "
+    n_val = min(len(train_rooms) - 1, max(1, round(args.val_fraction * len(train_rooms))))
+    shuffled = [train_rooms[i] for i in rng.permutation(len(train_rooms))]
+    val_rooms, train_rooms = sorted(shuffled[:n_val]), sorted(shuffled[n_val:])
+    print(f"{len(train_rooms)} pièces d'entraînement, {len(val_rooms)} de validation, "
+          f"{len(test_rooms)} de test ({args.test_area}), "
           f"encodeur {args.encoder}, {'sans' if args.no_color else 'avec'} couleur, device={args.device}")
 
     encoder = load_encoder(args.encoder, args.device)
@@ -129,7 +137,9 @@ def main():
 
     print("Caractéristiques des pièces d'entraînement :")
     train_x, train_y = sample_features(features, train_rooms, args.points_per_room, rng)
-    print("Caractéristiques d'un échantillon des pièces de test (suivi de l'entraînement) :")
+    print("Caractéristiques des pièces de validation (choix de la meilleure époque) :")
+    val_x, val_y = sample_features(features, val_rooms, args.points_per_room, rng)
+    print("Caractéristiques d'un échantillon des pièces de test (suivi seulement) :")
     test_x, test_y = sample_features(features, test_rooms, args.points_per_room, rng)
     print(f"{len(train_y):,} points d'entraînement, {train_x.shape[1]} caractéristiques par point")
 
@@ -141,24 +151,26 @@ def main():
 
     log_path = args.out / "log.csv"
     with open(log_path, "w", newline="") as f:
-        csv.writer(f).writerow(["epoch", "train_loss", "train_acc", "sample_miou", "seconds"])
-    best_miou, best_state = -1.0, None
+        csv.writer(f).writerow(["epoch", "train_loss", "train_acc", "val_miou", "test_sample_miou", "seconds"])
+    best_miou, best_state, best_epoch = -1.0, None, 0
     for epoch in range(1, args.epochs + 1):
         start = time.time()
         loss, acc = train_epoch(head, optimizer, train_x, train_y, weights, args.batch_size, args.device, generator)
         scheduler.step()
-        m = sample_metrics(head, test_x, test_y, args.device)
+        val = sample_metrics(head, val_x, val_y, args.device)["miou"]
+        test = sample_metrics(head, test_x, test_y, args.device)["miou"]
         print(f"époque {epoch}/{args.epochs} : perte {loss:.4f}, précision {100 * acc:.1f} %, "
-              f"mIoU (échantillon de test) {100 * m['miou']:.2f} %")
-        if m["miou"] > best_miou:
-            best_miou = float(m["miou"])
+              f"mIoU validation {100 * val:.2f} % (test, pour information : {100 * test:.2f} %)")
+        if val > best_miou:
+            best_miou, best_epoch = float(val), epoch
             best_state = {k: v.detach().clone() for k, v in head.state_dict().items()}
         with open(log_path, "a", newline="") as f:
-            csv.writer(f).writerow([epoch, f"{loss:.4f}", f"{acc:.4f}", f"{m['miou']:.4f}",
+            csv.writer(f).writerow([epoch, f"{loss:.4f}", f"{acc:.4f}", f"{val:.4f}", f"{test:.4f}",
                                     f"{time.time() - start:.1f}"])
 
     head.load_state_dict(best_state)
-    print(f"\nÉvaluation de la meilleure tête sur tous les points de {len(test_rooms)} pièces :")
+    print(f"\nÉvaluation de la tête de l'époque {best_epoch} (meilleure en validation) "
+          f"sur tous les points de {len(test_rooms)} pièces de test :")
     metrics = SegmentationMetrics(len(CLASSES), class_names=CLASSES)
     for d in test_rooms:
         scene = load_scene(d)
@@ -166,7 +178,7 @@ def main():
     print(metrics.summary())
     miou = float(metrics.compute()["miou"])
     torch.save(checkpoint_dict(head, args.encoder, args.scale, not args.no_color, args.max_voxels,
-                               miou=miou, sample_miou=best_miou), args.out / "best.pth")
+                               miou=miou, val_miou=best_miou, epoch=best_epoch), args.out / "best.pth")
     print(f"\nmIoU sur {args.test_area} : {100 * miou:.2f} %  ->  {args.out / 'best.pth'}")
 
 

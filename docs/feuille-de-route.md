@@ -45,7 +45,7 @@ Le principe : **une phase = un livrable vérifiable**. On ne passe à la suite q
 
 ### Phase 1 — Toutes les méthodes sur S3DIS *(9 décembre → 10 janvier)*
 - [ ] Utonia avec couleur, puis sans couleur : entraînement, robustesse, complexité
-- [ ] PointNet++ sans couleur : entraînement, robustesse, complexité
+- [x] PointNet++ sans couleur : entraînement, robustesse, complexité
 - [ ] PTv3 pré-entraîné : calcul des normales, intégration, évaluation
 - [ ] Tableau d'ensemble : 4 méthodes × 2 variantes de couleur
 - [ ] **Dès maintenant :** demander les accès qui prennent du temps (ScanNet / ScanNet++, scan du LiDAR, GPU de l'université)

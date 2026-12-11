@@ -16,7 +16,7 @@ Tous les résultats portent sur **S3DIS, Area 5** (68 pièces, 78,6 millions de 
 
 *En %. mRR : taux de résilience moyen (mIoU perturbée ÷ mIoU propre), sur les 5 perturbations géométriques. mCE : erreur de corruption moyenne relative à PointNet++ (100 %) ; moins de 100 % = moins d'erreurs que PointNet++ sous perturbation. Définitions dans `segbench/metrics.py` et `segbench/robustness.py`.*
 
-Autres métriques (FWIoU / mPrec / mF1 / κ) : Utonia 84,1 / 80,9 / 79,9 / 88,6 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8. Pour la méthode classique et PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée : elles seront ajoutées à la réévaluation (en cours pour la méthode classique).
+Autres métriques (FWIoU / mPrec / mF1 / κ) : classique 66,6 / 54,6 / 53,5 / 72,1 ; Utonia 84,1 / 80,9 / 79,9 / 88,6 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8. Pour PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée lors de son évaluation : elles viendront avec la phase 2 (plusieurs graines). La méthode classique a été réévaluée avec matrice de confusion : les 17 mIoU (propre et perturbées) sont identiques au centième près à la première évaluation, ce qui confirme que le banc est **reproductible** (graines fixées).
 
 Pour situer : PointNet (2017) publie 41,1 % de mIoU sur l'Area 5, PointNet++ autour de 53 %, Point Transformer V2 71,6 % et V3 73,4 %. **Utonia, encodeur figé et une seule couche linéaire entraînée, s'approche à 2 points de PTv3 entraîné entièrement sur S3DIS.**
 
@@ -252,4 +252,4 @@ Gain moyen par pièce sur PointNet++ avec couleur, avec l'IC à 95 % par bootstr
 - PTv3 pré-entraîné (PR #25).
 - Utonia derrière un débruitage ou un sous-échantillonnage, pour réduire sa sensibilité au bruit.
 - Choix de l'époque d'Utonia sur un critère de robustesse.
-- Réévaluer la méthode classique et PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines (phase 2).
+- Réévaluer PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines (phase 2).

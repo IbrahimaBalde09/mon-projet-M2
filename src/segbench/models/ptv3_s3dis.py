@@ -122,11 +122,16 @@ def model_inputs(coord, color, normal, grid_coord, device):
             "batch": torch.zeros(len(coord), dtype=torch.int64, device=device)}
 
 
-def ptv3_s3dis_predictor(device="cuda", passes=1, max_voxels=250_000, seed=0, model=None, amp=True):
+def ptv3_s3dis_predictor(device="cuda", passes=1, max_voxels=250_000, seed=0, model=None, amp=False):
     """Fonction ``predict(scene) -> classes par point`` pour le banc d'évaluation.
 
     ``model`` remplace le réseau réel (tests). Sans couleur dans la scène, on
     met un gris moyen (127,5), comme la perturbation drop_color.
+
+    ``amp`` est désactivé par défaut : en float16 sur un T4, la première
+    convolution creuse du code « legacy » de PTv3 échoue dans spconv
+    (« can't find suitable algorithm »), probablement parce qu'elle reçoit des
+    caractéristiques en float16 avec des poids en float32.
     """
     model = model if model is not None else load_ptv3_s3dis(device)
     amp = amp and str(device).startswith("cuda")

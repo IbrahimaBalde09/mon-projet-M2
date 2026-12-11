@@ -20,9 +20,23 @@ def add_model_args(parser):
     parser.add_argument("--block-size", type=float, default=1.0, help="PointNet++ : côté des blocs (m)")
     parser.add_argument("--stride", type=float, default=0.5, help="PointNet++ : pas de la grille glissante (m)")
     parser.add_argument("--batch-size", type=int, default=16, help="PointNet++ : blocs par lot")
+    parser.add_argument("--debruitage", default="aucun",
+                        help="prétraitement avant le modèle : aucun, sor, plan, voxel ou une chaîne (sor+plan) ; "
+                             "voir segbench/denoise.py")
+    parser.add_argument("--debruitage-k", type=int, default=16, help="débruitage : nombre de voisins")
+    parser.add_argument("--debruitage-voxel", type=float, default=0.02, help="débruitage voxel : côté (m)")
 
 
 def build_predictor(args, num_classes, device):
+    """Fonction ``predict(scene) -> classe par point``, avec le prétraitement demandé (--debruitage)."""
+    from segbench.denoise import denoised_predictor
+
+    predict = _build_model(args, num_classes, device)
+    return denoised_predictor(predict, getattr(args, "debruitage", "aucun"),
+                              k=getattr(args, "debruitage_k", 16), voxel_size=getattr(args, "debruitage_voxel", 0.02))
+
+
+def _build_model(args, num_classes, device):
     if str(args.checkpoint).endswith(".joblib"):   # méthode classique (train_classique.py), sur CPU
         from segbench.models.classique import ClassicSegmenter
 

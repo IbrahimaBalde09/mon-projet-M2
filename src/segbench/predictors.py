@@ -3,15 +3,17 @@
 Les scripts d'évaluation (robustesse, complexité) appellent ``build_predictor`` :
 un fichier .joblib est la méthode classique (train_classique.py) ; avec
 ``config``, c'est un modèle Pointcept (configuration + model_best.pth) ; un
-best.pth de train_utonia.py est reconnu à son contenu (Utonia) ; sinon c'est
-un checkpoint de train_pointnet2.py.
+best.pth de train_utonia.py est reconnu à son contenu (Utonia) ; le mot
+ptv3_s3dis désigne les poids officiels de PTv3 sur S3DIS ; sinon c'est un
+checkpoint de train_pointnet2.py.
 """
 
 
 def add_model_args(parser):
     """Options communes des scripts d'évaluation pour désigner le modèle."""
     parser.add_argument("--checkpoint", required=True,
-                        help="model.joblib (classique), best.pth (PointNet++ ou Utonia) ou model_best.pth (Pointcept)")
+                        help="model.joblib (classique), best.pth (PointNet++ ou Utonia), model_best.pth (Pointcept) "
+                             "ou ptv3_s3dis (poids officiels de PTv3 sur S3DIS)")
     parser.add_argument("--config", default=None,
                         help="configuration Pointcept du modèle (absent : PointNet++)")
     parser.add_argument("--tta", action="store_true",
@@ -41,6 +43,10 @@ def _build_model(args, num_classes, device):
         from segbench.models.classique import ClassicSegmenter
 
         return ClassicSegmenter.load(args.checkpoint).predict_scene
+    if str(args.checkpoint) == "ptv3_s3dis":    # poids officiels de Pointcept, sans fichier local
+        from segbench.models.ptv3_s3dis import ptv3_s3dis_predictor
+
+        return ptv3_s3dis_predictor(device)
     if args.config:
         from segbench.pointcept_bridge import pointcept_predictor
 

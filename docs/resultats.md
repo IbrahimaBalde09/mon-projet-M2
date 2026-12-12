@@ -12,13 +12,13 @@ Tous les résultats portent sur **S3DIS, Area 5** (68 pièces, 78,6 millions de 
 | **Utonia** | Transformer pré-entraîné (auto-supervisé), figé + tête linéaire | **90,6** | **80,4** | **71,5** | 74,8 | **75,4** | GPU T4, 1 h 47 avec l'évaluation |
 | Utonia sans couleur | idem, entraîné sans couleur | 88,9 | 78,5 | 67,5 | 71,3 | 84,3 | GPU T4, 1 h 52 avec l'évaluation |
 | PointNet++ sans couleur | idem, entraîné sans couleur | 79,0 | 62,1 | 48,1 | 77,0 | 104,7 | GPU T4, 7 h 44 avec l'évaluation |
-| PTv3 pré-entraîné sur S3DIS | Transformer supervisé (poids officiels) | en cours (PR #25) | | | | | GPU |
+| PTv3 pré-entraîné sur S3DIS | Transformer supervisé (poids officiels, sans ré-entraînement) | 90,1 | 75,0 | 68,9 | 67,1 | 87,5 | GPU T4, évaluation seule |
 
 *En %. mRR : taux de résilience moyen (mIoU perturbée ÷ mIoU propre), sur les 5 perturbations géométriques. mCE : erreur de corruption moyenne relative à PointNet++ (100 %) ; moins de 100 % = moins d'erreurs que PointNet++ sous perturbation. Définitions dans `segbench/metrics.py` et `segbench/robustness.py`.*
 
-Autres métriques (FWIoU / mPrec / mF1 / κ) : classique 66,6 / 54,6 / 53,5 / 72,1 ; Utonia 84,1 / 80,9 / 79,9 / 88,6 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8. Pour PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée lors de son évaluation : elles viendront avec la phase 2 (plusieurs graines). La méthode classique a été réévaluée avec matrice de confusion : les 17 mIoU (propre et perturbées) sont identiques au centième près à la première évaluation, ce qui confirme que le banc est **reproductible** (graines fixées).
+Autres métriques (FWIoU / mPrec / mF1 / κ) : classique 66,6 / 54,6 / 53,5 / 72,1 ; Utonia 84,1 / 80,9 / 79,9 / 88,6 ; Utonia sans couleur 81,3 / 77,1 / 77,1 / 86,6 ; PointNet++ sans couleur 69,1 / 59,8 / 60,1 / 74,8 ; PTv3 82,6 / 82,4 / 78,0 / 87,9. Pour PointNet++ avec couleur, elles demandent la matrice de confusion, qui n'était pas encore enregistrée lors de son évaluation : elles viendront avec la phase 2 (plusieurs graines). La méthode classique a été réévaluée avec matrice de confusion : les 17 mIoU (propre et perturbées) sont identiques au centième près à la première évaluation, ce qui confirme que le banc est **reproductible** (graines fixées).
 
-Pour situer : PointNet (2017) publie 41,1 % de mIoU sur l'Area 5, PointNet++ autour de 53 %, Point Transformer V2 71,6 % et V3 73,4 %. **Utonia, encodeur figé et une seule couche linéaire entraînée, s'approche à 2 points de PTv3 entraîné entièrement sur S3DIS.**
+Pour situer : PointNet (2017) publie 41,1 % de mIoU sur l'Area 5, PointNet++ autour de 53 %, Point Transformer V2 71,6 % et V3 73,4 %. **Utonia, encodeur figé et une seule couche linéaire entraînée, s'approche à 2 points de PTv3 entraîné entièrement sur S3DIS.** Évalué dans notre banc (un seul passage, normales estimées), PTv3 obtient 68,9 % : Utonia le dépasse même de 2,6 points dans les mêmes conditions.
 
 ## Méthode classique
 
@@ -89,6 +89,37 @@ Utonia (Pointcept, 2026) est un encodeur Point Transformer V3 pré-entraîné **
 Un premier entraînement choisissait l'époque d'après un échantillon de pièces de l'Area 5, donc du test. Il retenait l'époque 1 et annonçait **73,3 %**. Avec une validation séparée, le choix se porte sur l'époque 7 et la mIoU de test est **71,5 %** : **le choix sur le test gonflait le score de 1,8 point.** C'est l'ordre de grandeur de l'écart entre deux méthodes récentes : ce biais suffirait à inverser un classement. Les résultats du premier entraînement sont archivés dans `outputs/kaggle/utonia-couleur-v1-choix-sur-test/` ; seul le second est utilisé dans ce document.
 
 Ce changement a un effet inattendu sur la **robustesse** : la tête de l'époque 7 est plus fragile que celle de l'époque 1 (bruit σ = 2 cm : 16,7 % contre 23,5 % ; voxels de 8 cm : 45,0 contre 57,5 ; couleur retirée : 62,6 contre 67,1). En s'entraînant plus longtemps, la tête se spécialise sur les nuages propres. Le meilleur modèle sur données propres n'est donc pas le plus robuste : **choisir l'époque selon un critère de robustesse** (par exemple sur des pièces de validation perturbées) est une piste à explorer.
+
+## PTv3 pré-entraîné sur S3DIS
+
+Poids officiels de Pointcept (`s3dis-semseg-pt-v3m1-0-rpe`), entraînés sur les Areas 1-4 et 6 : aucun ré-entraînement, seulement l'évaluation sur l'Area 5 (`--checkpoint ptv3_s3dis`). Entrées : couleur et normales, estimées à partir des voisins puisque notre S3DIS n'en a pas.
+
+| | OA | mAcc | mIoU | FWIoU | mF1 | κ |
+|---|---|---|---|---|---|---|
+| PTv3, notre banc | 90,1 | 75,0 | **68,9** | 82,6 | 78,0 | 87,9 |
+| PTv3, journal d'entraînement de Pointcept (test) | 91,7 | 79,0 | 73,6 | | | |
+
+IoU par classe (%) : plafond 91,0 ; sol 98,3 ; mur 83,9 ; poutre 0,0 ; colonne 41,8 ; fenêtre 62,3 ; porte 75,5 ; table 80,1 ; chaise 90,9 ; canapé 62,6 ; bibliothèque 76,1 ; tableau 76,5 ; divers 57,1.
+
+**Écart de 4,7 points avec la valeur publiée.** Il s'explique par le protocole : Pointcept fait plusieurs passages par pièce (un par point de la cellule la plus pleine) et des augmentations au test (rotations, échelles), et utilise les normales du maillage de S3DIS. Nous faisons un seul passage, avec des normales estimées, identique pour toutes les perturbations ; c'est ce qui rend l'évaluation de robustesse abordable. La comparaison reste équitable : Utonia et PointNet++ sont évalués de la même façon.
+
+### Point de reproductibilité : des poids publiés qui ne marchent plus avec le code publié
+
+Avec le code actuel de Pointcept, les poids officiels ne donnent que **20,9 %** de mIoU, y compris sur des pièces qui ont servi à leur entraînement. Diagnostic, cause par cause (diagnostics sur Kaggle, 3 à 9 pièces) :
+
+| Hypothèse | Test | Résultat |
+|---|---|---|
+| Normales estimées différentes de celles de Pointcept | normales du maillage (S3DIS prétraité par Pointcept) | 20,7 % : non |
+| Couleur, signe des normales | 5 variantes | toutes plus mauvaises : non |
+| spconv compilé pour CUDA 12.6, PyTorch en CUDA 13 | convolutions comparées à un calcul direct, 6 à 512 canaux | erreur < 1e-6 : non |
+| torch_scatter remplacé | le vrai torch_scatter | 19,7 % : non |
+| Code « legacy » de PTv3 différent de Pointcept | code et transformations officiels de Pointcept | même échec : non |
+| Poids corrompus | journal d'entraînement (73,6 %), `model_last.pth` | poids sains : non |
+| **Le code a changé depuis l'entraînement** | torch-pointcloud, mêmes poids, mode `legacy` sans / avec | **21,6 % / 68,9 %** |
+
+**Cause.** Ces poids ont été entraînés en décembre 2023 avec Pointcept v1.5.1, dont le bloc PTv3 avait un défaut : la sortie d'un bloc n'était pas recopiée dans le tenseur creux que convolue l'encodage de position (CPE) du bloc suivant. La v1.5.2 l'a corrigé ; le réseau a appris avec le défaut et ne fonctionne plus sans. Le même symptôme est signalé sur ScanNet (Pointcept/Pointcept#364), et la bibliothèque torch-pointcloud (MIT) reproduit le défaut pour ces poids. Le banc charge donc PTv3 par torch-pointcloud (`segbench/models/ptv3_s3dis.py`).
+
+**Leçon pour le mémoire.** Reproduire un résultat publié demande plus que le code et les poids : la version exacte du code compte, et un défaut corrigé peut rendre des poids inutilisables sans aucun message d'erreur (les poids se chargent « sans erreur », strictement). Il faut donc vérifier chaque modèle pré-entraîné contre le chiffre publié avant de l'utiliser, comme on l'a fait ici.
 
 ## Complexité des scènes
 
@@ -279,9 +310,31 @@ Le modèle prédit sur le nuage nettoyé, puis chaque point d'origine reçoit la
 
 Commandes : la méthode classique localement (`scripts/eval_robustness.py ... --debruitage sor+plan --corruptions gaussian_noise add_outliers voxel_subsample --severities 1 3 5`), Utonia sur Kaggle (`DEBRUITAGE = "sor+plan"` dans le notebook).
 
+### PTv3 dans la comparaison
+
+Robustesse relative et erreur de corruption de PTv3, à côté d'Utonia (même rapport `compare_methods.py`, avec `ptv3_s3dis-couleur.csv`) :
+
+| Perturbation | Utonia RR | PTv3 RR | Utonia CE | PTv3 CE |
+|---|---|---|---|---|
+| Densité, tirage aléatoire | **94,5** | 84,7 | **64,8** | 83,0 |
+| Densité, voxels | **60,1** | 35,0 | **85,6** | 113,9 |
+| Bruit gaussien | 41,7 | **53,4** | 100,7 | **90,7** |
+| Points aberrants | **77,6** | 62,5 | **67,7** | 86,6 |
+| Occlusions | 100,0 | 99,9 | **58,2** | 63,6 |
+| **Moyenne (mRR, mCE)** | **74,8** | 67,1 | **75,4** | 87,5 |
+| Couleur retirée | **87,5** | 50,8 | **45,8** | 79,6 |
+
+mIoU (%) : bruit σ = 2 cm, PTv3 **32,4** contre 16,7 pour Utonia ; voxels de 8 cm, PTv3 **4,0** contre 45,0 ; couleur retirée, PTv3 35,0 contre 62,6.
+
+**Lecture.**
+- **Les deux Transformers ne sont pas fragiles aux mêmes choses.** PTv3 résiste mieux au bruit (32,4 % à σ = 2 cm, le double d'Utonia), mais s'effondre dès que la densité baisse : avec des voxels de 8 cm, il tombe à 4 %. Entraîné sur S3DIS à densité fixe, il n'a jamais vu de nuage clairsemé ; Utonia, pré-entraîné sur des sources variées (y compris des LiDAR d'extérieur, plus clairsemés), le tolère bien mieux.
+- **La couleur.** Retirée au test, elle fait chuter PTv3 de 68,9 à 35,0 % : comme PointNet++, il s'appuie fortement sur elle. Le pré-entraînement auto-supervisé d'Utonia (avec masquage de la couleur pendant le pré-entraînement) est ce qui la rend facultative.
+- **Par pièce**, PTv3 gagne sur PointNet++ de +18,3 points en moyenne (IC 95 % [16,5 ; 20,2], 67 pièces sur 68), presque autant qu'Utonia (+18,9), et comme Utonia, sa mIoU ne dépend plus du nombre de classes de la pièce (ρ = 0,01).
+- **Pour un capteur réel** (bruit, densité variable, couleur parfois absente), Utonia reste le meilleur choix : il domine sur 5 perturbations sur 6, et le débruitage corrige l'essentiel de sa faiblesse au bruit.
+
 ### À faire
 
-- PTv3 pré-entraîné (PR #25).
+- PTv3 : passages multiples et augmentations au test pour retrouver la valeur publiée ; PTv3 derrière le débruitage.
 - Débruitage adapté à la densité ; débruitage pour PointNet++ et Utonia sans couleur.
 - Choix de l'époque d'Utonia sur un critère de robustesse.
 - Réévaluer PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines (phase 2).

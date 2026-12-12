@@ -54,3 +54,16 @@ def test_prediction_par_point_avec_et_sans_tuiles():
     for max_voxels in (10**6, 500):          # une seule passe, puis découpage en tuiles
         pred = ptv3_s3dis_predictor("cpu", model=FakeModel(), max_voxels=max_voxels)(scene)
         assert pred.shape == (4000,) and (pred == truth).all()
+
+
+def test_sorties_de_torch_pointcloud_remises_dans_l_ordre_de_s3dis():
+    from segbench.models.ptv3_s3dis import HEAD_ORDER, TorchPointcloudPTv3
+
+    class Inner(torch.nn.Module):   # sortie i = classe HEAD_ORDER[i] : renvoie l'identité
+        def forward(self, x, pos_grid, batch, pos=None):
+            return torch.eye(NUM_CLASSES)
+
+    data = {"feat": None, "grid_coord": None, "batch": None, "coord": None}
+    out = TorchPointcloudPTv3(Inner())(data)
+    for i, cls in enumerate(HEAD_ORDER):     # le score de la sortie i doit arriver dans la colonne de sa classe
+        assert out[i].argmax() == cls

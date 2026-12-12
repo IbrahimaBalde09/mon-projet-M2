@@ -1,16 +1,28 @@
 """PTv3 pré-entraîné sur S3DIS : les poids officiels de Pointcept, évalués sans ré-entraînement.
 
-Poids : https://huggingface.co/Pointcept/PointTransformerV3 (licence MIT),
-dossier s3dis-semseg-pt-v3m1-0-rpe : entraîné sur les Areas 1-4 et 6, 73,6 %
-de mIoU annoncée sur l'Area 5, soit exactement notre découpage. Le code du
-modèle est celui de la branche « legacy » de Pointcept/PointTransformerV3
-(model.py et serialization/), la seule à gérer l'encodage de position relatif
-(RPE) de ces poids. On le charge depuis un clone du dépôt, sans installer
-Pointcept.
+Poids : ceux de Pointcept (https://huggingface.co/Pointcept/PointTransformerV3,
+dossier s3dis-semseg-pt-v3m1-0-rpe, licence MIT), entraînés sur les Areas 1-4 et 6,
+73,6 % de mIoU annoncée sur l'Area 5, soit exactement notre découpage. On les
+charge par torch-pointcloud (https://github.com/arthurdjn/pytorch-pointcloud,
+MIT), qui les distribue convertis (``ptv3-base.s3dis-area5.pointcept``, tenseurs
+identiques un à un à ceux de Pointcept).
 
-Entrées du modèle : couleur et normales (6 canaux). Les normales sont estimées
-à partir des voisins (segbench.normals), sur la scène telle qu'elle arrive,
-donc après perturbation, comme le ferait un vrai capteur.
+Pourquoi pas le code de Pointcept : ces poids ont été entraînés avec Pointcept
+v1.5.1, dont le bloc PTv3 avait un défaut (la sortie d'un bloc n'était pas
+recopiée dans le tenseur creux que convolue le bloc suivant), corrigé en v1.5.2.
+Avec le code actuel, y compris la branche « legacy » de PTv3, ils ne donnent
+qu'environ 20 % de mIoU (même symptôme sur ScanNet : Pointcept/Pointcept#364).
+torch-pointcloud reproduit ce défaut (option ``legacy``, active pour ces poids) :
+mêmes poids, mêmes pièces, 21,6 % sans l'option, bien plus avec. Le diagnostic
+complet est dans docs/resultats.md.
+
+torch-pointcloud range les classes 7 à 10 dans un autre ordre (chaise, table,
+bibliothèque, canapé) : on remet les sorties dans l'ordre de Pointcept et de
+S3DIS (``HEAD_ORDER``).
+
+Entrées du modèle : couleur dans [-1, 1] et normales (6 canaux). Les normales
+sont estimées à partir des voisins (segbench.normals), sur la scène telle qu'elle
+arrive, donc après perturbation, comme le ferait un vrai capteur.
 
 Prédiction (protocole allégé du test de Pointcept) : centrage, grille de 2 cm,
 un point par cellule, passage dans le réseau, puis chaque point prend la
@@ -21,112 +33,45 @@ perturbations et coûte des dizaines de fois moins cher. Les grandes pièces
 sont découpées en tuiles (``max_voxels``) pour tenir sur un GPU T4.
 """
 
-import importlib
 import os
-import sys
-import types
-from pathlib import Path
 
 import numpy as np
 import torch
 
-from segbench.models.utonia import install_scatter_shim, split_tiles
+from segbench.models.utonia import split_tiles
 from segbench.normals import estimate_normals
 
 PRESET = "ptv3_s3dis"
-REPO_ID = "Pointcept/PointTransformerV3"
-CHECKPOINT = "s3dis-semseg-pt-v3m1-0-rpe/model/model_best.pth"
+TP_MODEL = "ptv3-base.s3dis-area5.pointcept"
 GRID_SIZE = 0.02
 NUM_CLASSES = 13
-
-# Configuration du réseau, recopiée de s3dis-semseg-pt-v3m1-0-rpe/config.py (model.backbone).
-BACKBONE = dict(
-    in_channels=6, order=("z", "z-trans", "hilbert", "hilbert-trans"), stride=(2, 2, 2, 2),
-    enc_depths=(2, 2, 2, 6, 2), enc_channels=(32, 64, 128, 256, 512), enc_num_head=(2, 4, 8, 16, 32),
-    enc_patch_size=(128, 128, 128, 128, 128), dec_depths=(2, 2, 2, 2), dec_channels=(64, 64, 128, 256),
-    dec_num_head=(4, 4, 8, 16), dec_patch_size=(128, 128, 128, 128), mlp_ratio=4, qkv_bias=True,
-    qk_scale=None, attn_drop=0.0, proj_drop=0.0, drop_path=0.3, shuffle_orders=True, pre_norm=True,
-    enable_rpe=True, enable_flash=False, upcast_attention=True, upcast_softmax=True, cls_mode=False,
-    pdnorm_bn=False, pdnorm_ln=False, pdnorm_decouple=True, pdnorm_adaptive=False, pdnorm_affine=True,
-    pdnorm_conditions=("ScanNet", "S3DIS", "Structured3D"),
-)
-BACKBONE_OUT = 64
+# sortie i de torch-pointcloud = classe HEAD_ORDER[i] de S3DIS (table/chaise et canapé/bibliothèque échangées)
+HEAD_ORDER = [0, 1, 2, 3, 4, 5, 6, 8, 7, 10, 9, 11, 12]
 
 
-def import_legacy_model(repo):
-    """Importe model.py de la branche legacy (il importe ``.serialization`` : on en fait un paquet)."""
-    repo = Path(repo)
-    if not (repo / "model.py").exists():
-        raise FileNotFoundError(f"model.py introuvable dans {repo} (cloner la branche legacy de "
-                                "Pointcept/PointTransformerV3, voir docs/guide-kaggle.md)")
-    os.environ.setdefault("CUMM_DISABLE_JIT", "1")
-    os.environ.setdefault("SPCONV_DISABLE_JIT", "1")
-    install_scatter_shim()
-    package = types.ModuleType("ptv3_legacy")
-    package.__path__ = [str(repo)]
-    sys.modules.setdefault("ptv3_legacy", package)
-    model = importlib.import_module("ptv3_legacy.model")
-    reproduce_v151_block(model)
-    return model
+class TorchPointcloudPTv3(torch.nn.Module):
+    """Le modèle de torch-pointcloud, appelé avec le dictionnaire d'entrées de Pointcept."""
 
-
-def reproduce_v151_block(model):
-    """Remet le comportement de Pointcept v1.5.1, avec lequel ces poids ont été entraînés.
-
-    En v1.5.1, la sortie d'un bloc (après les connexions résiduelles) n'était pas
-    recopiée dans le tenseur creux que convolue le CPE du bloc suivant : ce tenseur
-    gardait la sortie de la branche MLP seule. La v1.5.2 a corrigé ce défaut (dernière
-    ligne de ``Block.forward``), mais les poids publiés sur Hugging Face datent d'avant :
-    avec le code corrigé, ils ne donnent qu'environ 20 % de mIoU sur l'Area 5. Voir
-    Pointcept/Pointcept#364 (même symptôme sur ScanNet) et l'option ``legacy`` de
-    torch-pointcloud, qui reproduit ce défaut pour charger ces poids.
-    """
-    def forward(self, point):
-        shortcut = point.feat
-        point = self.cpe(point)
-        point.feat = shortcut + point.feat
-        shortcut = point.feat
-        if self.pre_norm:
-            point = self.norm1(point)
-        point = self.drop_path(self.attn(point))
-        point.feat = shortcut + point.feat
-        if not self.pre_norm:
-            point = self.norm1(point)
-        shortcut = point.feat
-        if self.pre_norm:
-            point = self.norm2(point)
-        point = self.drop_path(self.mlp(point))
-        point.feat = shortcut + point.feat
-        if not self.pre_norm:
-            point = self.norm2(point)
-        return point   # pas de replace_feature : comportement v1.5.1
-
-    model.Block.forward = forward
-
-
-class PTv3Segmentor(torch.nn.Module):
-    """Le DefaultSegmentorV2 de Pointcept : réseau PTv3 puis une couche linéaire."""
-
-    def __init__(self, backbone):
+    def __init__(self, model):
         super().__init__()
-        self.backbone = backbone
-        self.seg_head = torch.nn.Linear(BACKBONE_OUT, NUM_CLASSES)
+        self.model = model
+        self.register_buffer("order", torch.argsort(torch.tensor(HEAD_ORDER)), persistent=False)
 
     def forward(self, data):
-        point = self.backbone(data)
-        return self.seg_head(point.feat)
+        logits = self.model(data["feat"], data["grid_coord"], data["batch"], pos=data["coord"])
+        return logits[:, self.order]
 
 
-def load_ptv3_s3dis(device="cuda", repo=None):
-    """Télécharge les poids officiels (une fois) et construit le modèle, en mode évaluation."""
-    from huggingface_hub import hf_hub_download
+def load_ptv3_s3dis(device="cuda"):
+    """Télécharge les poids (une fois) et construit le modèle, en mode évaluation."""
+    os.environ.setdefault("CUMM_DISABLE_JIT", "1")
+    os.environ.setdefault("SPCONV_DISABLE_JIT", "1")
+    import torch_pointcloud as tp
 
-    legacy = import_legacy_model(repo or os.environ["SEGBENCH_PTV3_LEGACY"])
-    model = PTv3Segmentor(legacy.PointTransformerV3(**BACKBONE))
-    path = hf_hub_download(REPO_ID, CHECKPOINT)
-    state = torch.load(path, map_location="cpu", weights_only=False)["state_dict"]
-    model.load_state_dict({k.removeprefix("module."): v for k, v in state.items()}, strict=True)
-    return model.to(device).eval()
+    model = tp.create_model(TP_MODEL, task="semantic-segmentation", pretrained=True)
+    if not getattr(model, "legacy", True):
+        raise RuntimeError("torch-pointcloud doit charger ces poids avec legacy=True (bloc de Pointcept v1.5.1)")
+    return TorchPointcloudPTv3(model).to(device).eval()
 
 
 def voxel_pass(coord, rng, grid_size=GRID_SIZE):
@@ -165,7 +110,7 @@ def ptv3_s3dis_predictor(device="cuda", passes=1, max_voxels=250_000, seed=0, mo
     met un gris moyen (127,5), comme la perturbation drop_color.
 
     ``amp`` est désactivé par défaut : en float16 sur un T4, la première
-    convolution creuse du code « legacy » de PTv3 échoue dans spconv
+    convolution creuse de PTv3 échoue dans spconv
     (« can't find suitable algorithm »), probablement parce qu'elle reçoit des
     caractéristiques en float16 avec des poids en float32.
     """

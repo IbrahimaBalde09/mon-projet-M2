@@ -33,7 +33,7 @@ Chaque hypothèse peut être **réfutée** : c'est ce qui la rend scientifique. 
 |---|---|---|
 | Sans apprentissage profond | Méthode classique (forêt aléatoire) | ✅ 41,7 % ; robustesse et complexité faites |
 | Réseau entraîné de zéro | PointNet++ | ✅ 51,3 % ; robustesse et complexité faites (couleur) |
-| Pré-entraîné, supervisé | PTv3, poids officiels Pointcept sur S3DIS (73,6 % annoncés) | à intégrer : il faut des normales |
+| Pré-entraîné, supervisé | PTv3, poids officiels Pointcept sur S3DIS (73,6 % annoncés) | fait : 68,9 % dans notre banc (un passage, normales estimées), chargé par torch-pointcloud (voir `resultats.md`) |
 | Pré-entraîné, auto-supervisé | **Utonia** (linear probing) | ⏳ en cours sur Kaggle (correctif spconv) |
 | Pré-entraîné, auto-supervisé | Sonata, Concerto (même code qu'Utonia) | en option, si le temps le permet |
 
@@ -46,7 +46,7 @@ Le principe : **une phase = un livrable vérifiable**. On ne passe à la suite q
 ### Phase 1 — Toutes les méthodes sur S3DIS *(9 décembre → 10 janvier)*
 - [x] Utonia avec couleur, puis sans couleur : entraînement, robustesse, complexité (choix de l’époque sur validation)
 - [x] PointNet++ sans couleur : entraînement, robustesse, complexité
-- [ ] PTv3 pré-entraîné : calcul des normales, intégration, évaluation
+- [x] PTv3 pré-entraîné : calcul des normales, intégration, évaluation (68,9 % ; diagnostic des poids incompatibles avec le code actuel de Pointcept)
 - [ ] Tableau d'ensemble : 4 méthodes × 2 variantes de couleur
 - [ ] **Dès maintenant :** demander les accès qui prennent du temps (ScanNet / ScanNet++, scan du LiDAR, GPU de l'université)
 
@@ -118,7 +118,7 @@ Les phases 1 et 2 tiennent en 3 à 4 semaines de quota. Le GPU de l'université,
 | Une installation échoue sur Kaggle (spconv, Pointcept) | moyenne | corriger depuis le journal ; utiliser les tailles « small » ou « tiny » d'Utonia |
 | Le scan du LiDAR n'arrive pas à temps | moyenne | plan B : ScanNet++ ; demander le scan **cette semaine** |
 | Accès à ScanNet ou ScanNet++ refusé ou lent | faible | rester sur S3DIS perturbé + nos scans |
-| Pas de normales pour PTv3 | certaine | les estimer à partir des voisins, et le signaler comme limite |
+| Pas de normales pour PTv3 | certaine | les estimer à partir des voisins, et le signaler comme limite (vérifié : les normales du maillage ne changent presque rien, 20,7 % contre 19,7 % lors du diagnostic) |
 | Le quota GPU ne suffit pas | moyenne | 1 graine pour les essais, 3 graines pour les résultats finaux seulement |
 | Le temps manque pour la phase 4 | moyenne | réduire à une seule piste, ne jamais repousser la phase 5 |
 

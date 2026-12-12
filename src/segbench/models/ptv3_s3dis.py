@@ -65,7 +65,43 @@ def import_legacy_model(repo):
     package = types.ModuleType("ptv3_legacy")
     package.__path__ = [str(repo)]
     sys.modules.setdefault("ptv3_legacy", package)
-    return importlib.import_module("ptv3_legacy.model")
+    model = importlib.import_module("ptv3_legacy.model")
+    reproduce_v151_block(model)
+    return model
+
+
+def reproduce_v151_block(model):
+    """Remet le comportement de Pointcept v1.5.1, avec lequel ces poids ont été entraînés.
+
+    En v1.5.1, la sortie d'un bloc (après les connexions résiduelles) n'était pas
+    recopiée dans le tenseur creux que convolue le CPE du bloc suivant : ce tenseur
+    gardait la sortie de la branche MLP seule. La v1.5.2 a corrigé ce défaut (dernière
+    ligne de ``Block.forward``), mais les poids publiés sur Hugging Face datent d'avant :
+    avec le code corrigé, ils ne donnent qu'environ 20 % de mIoU sur l'Area 5. Voir
+    Pointcept/Pointcept#364 (même symptôme sur ScanNet) et l'option ``legacy`` de
+    torch-pointcloud, qui reproduit ce défaut pour charger ces poids.
+    """
+    def forward(self, point):
+        shortcut = point.feat
+        point = self.cpe(point)
+        point.feat = shortcut + point.feat
+        shortcut = point.feat
+        if self.pre_norm:
+            point = self.norm1(point)
+        point = self.drop_path(self.attn(point))
+        point.feat = shortcut + point.feat
+        if not self.pre_norm:
+            point = self.norm1(point)
+        shortcut = point.feat
+        if self.pre_norm:
+            point = self.norm2(point)
+        point = self.drop_path(self.mlp(point))
+        point.feat = shortcut + point.feat
+        if not self.pre_norm:
+            point = self.norm2(point)
+        return point   # pas de replace_feature : comportement v1.5.1
+
+    model.Block.forward = forward
 
 
 class PTv3Segmentor(torch.nn.Module):

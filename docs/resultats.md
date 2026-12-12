@@ -247,9 +247,41 @@ Gain moyen par pièce sur PointNet++ avec couleur, avec l'IC à 95 % par bootstr
 
 ![Gain d'Utonia par pièce](figures/apparie_utonia.png)
 
+### Débruiter avant le modèle (piste de contribution)
+
+Le point faible commun à toutes les méthodes est le bruit. On teste un prétraitement **sans apprentissage**, placé devant le modèle sans le modifier (`--debruitage sor+plan`, module `segbench/denoise.py`) :
+1. **sor** (*statistical outlier removal*) : retire les points dont la distance moyenne à leurs 16 voisins dépasse la moyenne de plus de 2 écarts-types ;
+2. **plan** : projette chaque point sur le plan ajusté (ACP) à ses 16 voisins.
+
+Le modèle prédit sur le nuage nettoyé, puis chaque point d'origine reçoit la classe de son point nettoyé (ou du point gardé le plus proche) : les métriques portent toujours sur tous les points d'origine. Mêmes 68 pièces, mêmes graines que sans débruitage.
+
+![Effet du débruitage](figures/debruitage.png)
+
+| Perturbation | Classique | Classique + sor+plan | Utonia | Utonia + sor+plan |
+|---|---|---|---|---|
+| Aucune | 41,7 | 41,8 | 71,5 | 71,8 |
+| Bruit σ = 0,5 cm | 39,8 | 41,2 | 70,1 | 71,5 |
+| **Bruit σ = 2 cm** | 23,1 | **33,7** (+10,6) | 16,7 | **45,9** (+29,2) |
+| Bruit σ = 5 cm | 7,6 | 12,5 | 2,8 | 3,1 |
+| Points aberrants +1 / +5 / +20 % | 37,7 / 32,4 / 27,3 | 41,4 / 38,4 / 32,1 | 63,6 / 59,0 / 43,8 | 71,2 / 63,9 / 52,5 |
+| Voxels 2 / 8 / 16 cm | 41,7 / 42,1 / 36,2 | 42,0 / 40,4 / 32,8 | 71,1 / 45,0 / 12,8 | 71,5 / 47,4 / 11,1 |
+| Tirage aléatoire 75 / 25 / 5 % | — | — | 71,6 / 71,4 / 59,6 | 71,8 / 69,7 / 58,4 |
+| Couleur retirée | — | — | 62,6 | 63,2 |
+
+*mIoU en %. Pour Utonia, toutes les perturbations ont été évaluées : mRR 74,8 → **79,2 %**, mCE 75,4 → **70,6** (référence PointNet++ = 100).*
+
+**Lecture.**
+- **Le débruitage ne coûte rien sur le nuage propre** (+0,1 et +0,3 point) : on peut le laisser en permanence.
+- **Il rattrape une grande partie de la chute due au bruit de 2 cm**, surtout pour Utonia : 16,7 → 45,9 %. Utonia s'effondrait parce que le bruit déplaçait les points hors des surfaces vues au pré-entraînement ; la projection sur le plan local les y ramène.
+- **Les points aberrants** sont mieux tolérés (+4 à +9 points) : sor les retire avant le modèle.
+- **Limites.** À σ = 5 cm, le bruit dépasse la taille du voisinage (16 points) et le plan estimé est faux : rien n'est rattrapé. Sur les nuages déjà clairsemés (voxels de 16 cm, 5 % des points), sor retire des points utiles et le débruitage coûte 1 à 3 points. Un réglage adapté à la densité (k ou seuil selon l'espacement moyen) est la suite naturelle.
+- **Ce que ça dit.** La fragilité d'Utonia au bruit n'oblige pas à ré-entraîner le modèle : un nettoyage géométrique classique, devant le modèle, en corrige la plus grande part. C'est une piste concrète pour un vrai LiDAR, dont le bruit est de l'ordre du centimètre.
+
+Commandes : la méthode classique localement (`scripts/eval_robustness.py ... --debruitage sor+plan --corruptions gaussian_noise add_outliers voxel_subsample --severities 1 3 5`), Utonia sur Kaggle (`DEBRUITAGE = "sor+plan"` dans le notebook).
+
 ### À faire
 
 - PTv3 pré-entraîné (PR #25).
-- Utonia derrière un débruitage ou un sous-échantillonnage, pour réduire sa sensibilité au bruit.
+- Débruitage adapté à la densité ; débruitage pour PointNet++ et Utonia sans couleur.
 - Choix de l'époque d'Utonia sur un critère de robustesse.
 - Réévaluer PointNet++ avec matrice de confusion (FWIoU, mF1, κ) ; plusieurs graines (phase 2).

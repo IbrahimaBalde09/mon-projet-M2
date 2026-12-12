@@ -74,6 +74,7 @@ Une piste d'amélioration, choisie selon les résultats des phases 1 à 3 :
 - **A.** Augmentations « capteur » à l'entraînement (bruit, densité, couleur absente) : la robustesse augmente-t-elle sans perte sur le nuage propre ?
 - **B.** Adaptation légère au capteur : ré-entraîner seulement la tête d'Utonia sur quelques pièces annotées du LiDAR.
 - **C.** Une métrique de difficulté d'une scène qui prédit l'échec d'un modèle (à partir des facteurs de complexité).
+- **D.** *(commencée en décembre)* Débruitage géométrique devant le modèle (sor + projection sur le plan local), sans ré-entraînement : Utonia passe de 16,7 à 45,9 % de mIoU sous un bruit de 2 cm, sans perte sur le nuage propre (voir `resultats.md`). Reste : réglage selon la densité, autres modèles.
 
 **Critère de sortie :** une piste testée, avec un résultat positif ou négatif clairement mesuré.
 
